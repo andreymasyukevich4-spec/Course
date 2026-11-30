@@ -106,6 +106,7 @@ coverage/
 *.obj
 *.a
 *.lib
+*.txt
 *.out
 *.elf
 *.exe
