@@ -22,3 +22,16 @@ enum class AnimalStatus {
     Sold,
     Dead
 };
+
+enum class AnimalBreed {
+    None,
+    Dog_Labrador,
+    Dog_Husky,
+    Dog_Mestizo,
+    Cat_British,
+    Cat_Sphinx,
+    Cat_Mestizo,
+    Fish_Guppy,
+    Fish_Goldfish,
+    Fish_Angelfish
+};

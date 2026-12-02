@@ -11,16 +11,24 @@ ShopManager::ShopManager() {
     streetAnimalCounter = 1;
     
     suppliers.push_back(Supplier(1, "ООО ЗооОпт", "8-800-111-22-33"));
-    suppliers.push_back(Supplier(2, "ИП Иванов", "8-999-444-55-66"));
-    suppliers.push_back(Supplier(3, "ЗооТрейд", "8-812-333-44-55"));
+    suppliers.push_back(Supplier(2, "ИП Иванов", "+375-29-444-55-66"));
+    suppliers.push_back(Supplier(3, "ЗооТрейд", "+375-33-333-44-55"));
     
-    customers.push_back(Customer(1, "Петров Петр", "+7-912-345-67-89"));
-    customers.push_back(Customer(2, "Сидорова Анна", "+7-987-654-32-10"));
-    customers.push_back(Customer(3, "Смирнов Олег", "+7-999-111-22-33"));
+    customers.push_back(Customer(1, "Петров Петр", "+375-29-345-67-89"));
+    customers.push_back(Customer(2, "Сидорова Анна", "+375-44-654-32-10"));
+    customers.push_back(Customer(3, "Смирнов Олег", "+375-25-111-22-33"));
 
-    animals.push_back(Animal(1, 1, "Барсик", AnimalSpecies::Cat, AnimalStatus::Healthy, "Здоров", 50, 5000.0));
-    animals.push_back(Animal(2, 2, "Шарик", AnimalSpecies::Dog, AnimalStatus::Vaccinated, "Вакцинирован", 30, 7000.0));
-    animals.push_back(Animal(3, 3, "Кеша", AnimalSpecies::Parrot, AnimalStatus::Healthy, "Здоров", 80, 3000.0));
+    Animal a1(1, 1, "Барсик", AnimalSpecies::Cat, AnimalBreed::Cat_British, AnimalStatus::Healthy, "Здоров", 50, 1, 5000.0);
+    a1.history[0].time = "10:00:00";
+    animals.push_back(a1);
+
+    Animal a2(2, 2, "Шарик", AnimalSpecies::Dog, AnimalBreed::Dog_Husky, AnimalStatus::Vaccinated, "Вакцинирован", 30, 2, 7000.0);
+    a2.history[0].time = "10:05:00";
+    animals.push_back(a2);
+
+    Animal a3(3, 3, "Кеша", AnimalSpecies::Parrot, AnimalBreed::None, AnimalStatus::Healthy, "Здоров", 80, 3, 3000.0);
+    a3.history[0].time = "10:10:00";
+    animals.push_back(a3);
     
     products.push_back(Product(1, "Корм для кошек", ProductCategory::Food, AnimalSpecies::Cat, 15, 300.0, 450.0));
     products.push_back(Product(2, "Корм для собак", ProductCategory::Food, AnimalSpecies::Dog, 10, 350.0, 500.0));
@@ -31,6 +39,71 @@ ShopManager::ShopManager() {
     products.push_back(Product(7, "Лекарство", ProductCategory::Medicine, AnimalSpecies::Dog, 50, 150.0, 250.0));
     
     logger.addLog("Система запущена.");
+}
+
+std::string ShopManager::getCageTypeName(AnimalSpecies species) {
+    switch (species) {
+        case AnimalSpecies::Fish: return "Аквариум";
+        case AnimalSpecies::Parrot: return "Клетка";
+        case AnimalSpecies::GuineaPig: return "Террариум";
+        case AnimalSpecies::Cat: return "Вольер";
+        case AnimalSpecies::Dog: return "Будка";
+        default: return "Клетка";
+    }
+}
+
+double ShopManager::getCagePrice(AnimalSpecies species) {
+    switch (species) {
+        case AnimalSpecies::Fish: return 500.0;
+        case AnimalSpecies::Parrot: return 1000.0;
+        case AnimalSpecies::GuineaPig: return 1500.0;
+        case AnimalSpecies::Cat: return 3000.0;
+        case AnimalSpecies::Dog: return 5000.0;
+        default: return 1000.0;
+    }
+}
+
+bool ShopManager::isCageFull(int cageId, AnimalSpecies species) {
+    int count = 0;
+    int limit = 1;
+    
+    if (species == AnimalSpecies::Fish) limit = 5;
+    else if (species == AnimalSpecies::Parrot) limit = 2;
+    else if (species == AnimalSpecies::GuineaPig) limit = 3;
+
+    for (const auto& a : animals) {
+        if (a.cageId == cageId && a.species == species && a.isAlive() && !a.isSold()) {
+            count++;
+        }
+    }
+    return count >= limit;
+}
+
+int ShopManager::getFreeCage(AnimalSpecies species, bool buyNew) {
+    int maxCages = 30;
+    for (int i = 1; i <= maxCages; i++) {
+        if (!isCageFull(i, species)) {
+            bool occupiedByOther = false;
+            for (const auto& a : animals) {
+                if (a.cageId == i && a.isAlive() && !a.isSold() && a.species != species) occupiedByOther = true;
+            }
+            if (!occupiedByOther) return i;
+        }
+    }
+    
+    if (buyNew) {
+        double price = getCagePrice(species);
+        if (shopBalance >= price) {
+            shopBalance -= price;
+            maxCages++;
+            logger.addLog("Куплено новое место: " + getCageTypeName(species) + " " + std::to_string(maxCages));
+            return maxCages;
+        } else {
+            logger.addLog("Ошибка: Недостаточно средств для покупки " + getCageTypeName(species));
+            return -1;
+        }
+    }
+    return -1;
 }
 
 bool ShopManager::isAnimalNameTaken(const std::string& name) {
@@ -48,11 +121,27 @@ bool ShopManager::isSupplierNameTaken(const std::string& name) {
     return false;
 }
 
-bool ShopManager::sellItem(int productId, int qty) {
+bool ShopManager::sellItem(int productId, int qty, int customerId) {
     for (auto& p : products) {
         if (p.id == productId && p.stock >= qty) {
             p.stock -= qty;
-            shopBalance += (p.price * qty);
+            double total = p.price * qty;
+            shopBalance += total;
+            
+            std::string custName = "Неизвестно";
+            for (const auto& c : customers) if (c.id == customerId) custName = c.fullName;
+            
+            logger.addLog("Продан товар: " + p.name + " x" + std::to_string(qty) + " за " + std::to_string((int)total) + " руб. (" + custName + ")");
+            
+            if (customers.size() > 0) {
+                for (auto& c : customers) {
+                    if (c.id == customerId) {
+                        orders.push_back(Order(orders.size() + 1, customerId, "Оплачен"));
+                        orders.back().addItem(productId, qty, p.price, false);
+                        break;
+                    }
+                }
+            }
             return true;
         }
     }
@@ -67,12 +156,9 @@ bool ShopManager::feedAnimal(int animalId) {
                     if (p.stock > 0) {
                         p.stock -= 1;
                         a.feed();
-                        a.addStatus("Сегодня", "Покормлен");
-                        logger.addLog("Животное " + a.name + " покормлено (" + p.name + ")");
+                        a.addStatus("Сегодня", logger.getTimeString(), "Покормлен");
+                        logger.addLog("Животное " + a.name + " покормлено");
                         return true;
-                    } else {
-                        logger.addLog("Ошибка: Нет корма (" + p.name + ")");
-                        return false;
                     }
                 }
             }
@@ -89,25 +175,15 @@ bool ShopManager::playWithAnimal(int animalId) {
                     if (p.stock > 0) {
                         p.stock -= 1;
                         a.play();
-                        a.addStatus("Сегодня", "Поиграл с игрушкой");
-                        logger.addLog("С животным " + a.name + " поиграли (" + p.name + ")");
+                        a.addStatus("Сегодня", logger.getTimeString(), "Поиграл с игрушкой");
+                        logger.addLog("С животным " + a.name + " поиграли");
                         return true;
-                    } else {
-                        logger.addLog("Ошибка: Нет игрушек (" + p.name + ")");
-                        return false;
                     }
                 }
             }
         }
     }
     return false;
-}
-
-void ShopManager::createOrder(int customerId) {
-    std::string custName = "Неизвестно";
-    for (const auto& c : customers) if (c.id == customerId) custName = c.fullName;
-    orders.push_back(Order(orders.size() + 1, customerId, "Оформлен"));
-    logger.addLog("Создан заказ #" + std::to_string(orders.size()) + " для " + custName);
 }
 
 bool ShopManager::buyStock(int productId, int supplierId, int qty) {
@@ -117,9 +193,7 @@ bool ShopManager::buyStock(int productId, int supplierId, int qty) {
             if (shopBalance >= totalCost) {
                 shopBalance -= totalCost;
                 p.stock += qty;
-                std::string supName = "Неизвестно";
-                for (const auto& s : suppliers) if (s.id == supplierId) supName = s.name;
-                logger.addLog("Закупка: " + p.name + " x" + std::to_string(qty) + " у " + supName);
+                logger.addLog("Закупка: " + p.name + " x" + std::to_string(qty));
                 return true;
             }
         }
@@ -127,36 +201,37 @@ bool ShopManager::buyStock(int productId, int supplierId, int qty) {
     return false;
 }
 
-bool ShopManager::buyAnimal(int supplierId, AnimalSpecies species, std::string name, double price) {
+bool ShopManager::buyAnimal(int supplierId, AnimalSpecies species, AnimalBreed breed, std::string name, int cageId, double price) {
     double cost = price * 0.7;
     if (shopBalance >= cost) {
         shopBalance -= cost;
-        animals.push_back(Animal(nextAnimalId++, supplierId, name, species, AnimalStatus::Healthy, "Здоров", 50, price));
-        logger.addLog("Куплено животное " + name + " у поставщика за " + std::to_string((int)cost) + " руб.");
+        Animal newAnimal(nextAnimalId++, supplierId, name, species, breed, AnimalStatus::Healthy, "Здоров", 50, cageId, price);
+        newAnimal.history[0].time = logger.getTimeString();
+        animals.push_back(newAnimal);
+        logger.addLog("Куплено животное " + name + " у поставщика");
         return true;
     }
     return false;
 }
 
-bool ShopManager::sellAnimal(int animalId, int customerId) {
+bool ShopManager::sellAnimal(int animalId, int customerId, bool withCage) {
     for (auto& a : animals) {
         if (a.id == animalId && a.isAlive() && !a.isSold()) {
-            if (a.status == AnimalStatus::Sick) {
-                logger.addLog("Ошибка: Животное " + a.name + " больно!");
-                return false;
-            }
-            if (a.satiety < 30) {
-                logger.addLog("Ошибка: Животное " + a.name + " слишком голодное для продажи!");
-                return false;
-            }
+            if (a.status == AnimalStatus::Sick || a.satiety < 30) return false;
             
             std::string custName = "Неизвестно";
             for (const auto& c : customers) if (c.id == customerId) custName = c.fullName;
 
             a.setStatus(AnimalStatus::Sold, "Продан");
-            a.addStatus("Сегодня", "Продан: " + custName);
+            a.addStatus("Сегодня", logger.getTimeString(), "Продан: " + custName);
             shopBalance += a.price;
-            logger.addLog("Продано животное " + a.name + " за " + std::to_string((int)a.price) + " (" + custName + ")");
+            
+            if (withCage) {
+                shopBalance += getCagePrice(a.species) * 0.5;
+                logger.addLog("Продано животное " + a.name + " с клеткой (" + getCageTypeName(a.species) + ") за " + std::to_string((int)(a.price + getCagePrice(a.species) * 0.5)) + " руб. (" + custName + ")");
+            } else {
+                logger.addLog("Продано животное " + a.name + " за " + std::to_string((int)a.price) + " руб. (" + custName + ")");
+            }
             return true;
         }
     }
@@ -168,11 +243,11 @@ void ShopManager::updateAnimalsState() {
         if (a.isAlive() && !a.isSold()) {
             if (a.satiety <= 0) {
                 a.setStatus(AnimalStatus::Dead, "Мертв");
-                a.addStatus("Сегодня", "Умер от голода");
-                logger.addLog("Животное " + a.name + " умерло от голода!");
+                a.addStatus("Сегодня", logger.getTimeString(), "Умер от голода");
+                logger.addLog("Животное " + a.name + " умерло!");
             } else if (a.satiety < 20 && a.status == AnimalStatus::Healthy) {
                 a.setStatus(AnimalStatus::Sick, "Болен");
-                a.addStatus("Сегодня", "Заболел");
+                a.addStatus("Сегодня", logger.getTimeString(), "Заболел");
                 logger.addLog("Животное " + a.name + " заболело!");
             }
         }
@@ -182,29 +257,34 @@ void ShopManager::updateAnimalsState() {
 void ShopManager::spawnStreetAnimal() {
     int r = rand() % 2;
     AnimalSpecies sp = (r == 0) ? AnimalSpecies::Dog : AnimalSpecies::Cat;
-    std::string baseName = (sp == AnimalSpecies::Dog) ? "Пес" : "Кот";
-    std::string name = baseName + " " + std::to_string(streetAnimalCounter++);
+    int freeCage = getFreeCage(sp, false);
     
-    animals.push_back(Animal(nextAnimalId++, 0, name, sp, AnimalStatus::Healthy, "Голодный", 5, 1000.0));
-    logger.addLog("Найден на улице: " + name);
+    if (freeCage == -1) {
+        logger.addLog("Ошибка: Нет свободных мест для " + getCageTypeName(sp));
+        return;
+    }
+    
+    AnimalBreed br = (sp == AnimalSpecies::Dog) ? AnimalBreed::Dog_Mestizo : AnimalBreed::Cat_Mestizo;
+    std::string name = (sp == AnimalSpecies::Dog ? "Пес" : "Кот") + std::to_string(streetAnimalCounter++);
+    
+    Animal newAnimal(nextAnimalId++, 0, name, sp, br, AnimalStatus::Healthy, "Голодный", 5, freeCage, 1000.0);
+    newAnimal.history[0].time = logger.getTimeString();
+    animals.push_back(newAnimal);
+    
+    logger.addLog("Найден на улице: " + name + " (" + getCageTypeName(sp) + " " + std::to_string(freeCage) + ")");
 }
 
 bool ShopManager::vaccinateAnimal(int animalId) {
     for (auto& a : animals) {
         if (a.id == animalId && a.isAlive() && !a.isSold()) {
             for (auto& p : products) {
-                if (p.category == ProductCategory::Medicine && p.name.find("Вакцина") != std::string::npos) {
-                    if (p.stock > 0) {
-                        p.stock -= 1;
-                        a.addVaccination("Комплексная", "Сегодня");
-                        a.setStatus(AnimalStatus::Vaccinated, "Вакцинирован");
-                        a.addStatus("Сегодня", "Вакцинирован");
-                        logger.addLog("Животное " + a.name + " вакцинировано.");
-                        return true;
-                    } else {
-                        logger.addLog("Ошибка: Нет вакцин на складе!");
-                        return false;
-                    }
+                if (p.category == ProductCategory::Medicine && p.name.find("Вакцина") != std::string::npos && p.stock > 0) {
+                    p.stock -= 1;
+                    a.addVaccination("Комплексная", "Сегодня");
+                    a.setStatus(AnimalStatus::Vaccinated, "Вакцинирован");
+                    a.addStatus("Сегодня", logger.getTimeString(), "Вакцинирован");
+                    logger.addLog("Животное " + a.name + " вакцинировано");
+                    return true;
                 }
             }
         }
@@ -216,17 +296,12 @@ bool ShopManager::cureAnimal(int animalId) {
     for (auto& a : animals) {
         if (a.id == animalId && a.isAlive() && a.status == AnimalStatus::Sick) {
             for (auto& p : products) {
-                if (p.category == ProductCategory::Medicine && p.name.find("Лекарство") != std::string::npos) {
-                    if (p.stock > 0) {
-                        p.stock -= 1;
-                        a.setStatus(AnimalStatus::Healthy, "Здоров");
-                        a.addStatus("Сегодня", "Вылечен");
-                        logger.addLog("Животное " + a.name + " вылечено.");
-                        return true;
-                    } else {
-                        logger.addLog("Ошибка: Нет лекарств на складе!");
-                        return false;
-                    }
+                if (p.category == ProductCategory::Medicine && p.name.find("Лекарство") != std::string::npos && p.stock > 0) {
+                    p.stock -= 1;
+                    a.setStatus(AnimalStatus::Healthy, "Здоров");
+                    a.addStatus("Сегодня", logger.getTimeString(), "Вылечен");
+                    logger.addLog("Животное " + a.name + " вылечено");
+                    return true;
                 }
             }
         }

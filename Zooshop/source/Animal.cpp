@@ -1,13 +1,13 @@
 #include "Animal.h"
 
-Animal::Animal(int aId, int supId, std::string n, AnimalSpecies s, AnimalStatus st, std::string statusText, int sat, double p) 
-    : id(aId), supplierId(supId), name(n), species(s), status(st), currentStatusText(statusText), satiety(sat), price(p) { 
-    history.push_back({"Сегодня", statusText});
+Animal::Animal(int aId, int supId, std::string n, AnimalSpecies s, AnimalBreed b, AnimalStatus st, std::string statusText, int sat, int cage, double p) 
+    : id(aId), supplierId(supId), name(n), species(s), breed(b), status(st), currentStatusText(statusText), satiety(sat), cageId(cage), price(p) {
+    history.push_back({"Сегодня", "00:00:00", statusText});
 }
 
-void Animal::addStatus(const std::string& date, const std::string& statusText) {
+void Animal::addStatus(const std::string& date, const std::string& time, const std::string& statusText) {
     currentStatusText = statusText;
-    history.push_back({date, statusText});
+    history.push_back({date, time, statusText});
 }
 
 void Animal::addVaccination(const std::string& name, const std::string& date) {
@@ -31,10 +31,5 @@ void Animal::setStatus(AnimalStatus newStatus, std::string text) {
     currentStatusText = text;
 }
 
-bool Animal::isAlive() {
-    return status != AnimalStatus::Dead;
-}
-
-bool Animal::isSold() {
-    return status == AnimalStatus::Sold;
-}
+bool Animal::isAlive() const { return status != AnimalStatus::Dead; }
+bool Animal::isSold() const { return status == AnimalStatus::Sold; }

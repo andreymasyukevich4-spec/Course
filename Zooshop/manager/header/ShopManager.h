@@ -18,7 +18,6 @@ public:
     OperationLog logger;
     
     double shopBalance;
-    
     int nextAnimalId;
     int nextProductId;
     int nextSupplierId;
@@ -26,13 +25,12 @@ public:
     int streetAnimalCounter;
 
     ShopManager();
-    bool sellItem(int productId, int qty);
+    bool sellItem(int productId, int qty, int customerId);
     bool feedAnimal(int animalId);
     bool playWithAnimal(int animalId);
-    void createOrder(int customerId);
     bool buyStock(int productId, int supplierId, int qty);
-    bool buyAnimal(int supplierId, AnimalSpecies species, std::string name, double price);
-    bool sellAnimal(int animalId, int customerId);
+    bool buyAnimal(int supplierId, AnimalSpecies species, AnimalBreed breed, std::string name, int cageId, double price);
+    bool sellAnimal(int animalId, int customerId, bool withCage);
     void updateAnimalsState();
     void spawnStreetAnimal();
     bool vaccinateAnimal(int animalId);
@@ -41,4 +39,9 @@ public:
     bool isAnimalNameTaken(const std::string& name);
     bool isProductNameTaken(const std::string& name);
     bool isSupplierNameTaken(const std::string& name);
+    
+    bool isCageFull(int cageId, AnimalSpecies species);
+    int getFreeCage(AnimalSpecies species, bool buyNew);
+    std::string getCageTypeName(AnimalSpecies species);
+    double getCagePrice(AnimalSpecies species);
 };
