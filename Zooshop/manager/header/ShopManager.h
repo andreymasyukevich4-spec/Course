@@ -39,7 +39,8 @@ public:
     bool isAnimalNameTaken(const std::string& name);
     bool isProductNameTaken(const std::string& name);
     bool isSupplierNameTaken(const std::string& name);
-    
+    bool hasCageInStock(AnimalSpecies species);
+
     bool isCageFull(int cageId, AnimalSpecies species);
     int getFreeCage(AnimalSpecies species, bool buyNew);
     std::string getCageTypeName(AnimalSpecies species);

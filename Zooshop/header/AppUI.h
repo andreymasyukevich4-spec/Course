@@ -40,8 +40,8 @@ public:
     int input_customer_idx = 0;
     int input_sell_animal_customer_idx = 0;
     
-    int input_sell_product_customer_idx = 0;
     int input_sell_product_idx = 0;
+    int input_sell_product_customer_idx = 0;
     int input_sell_product_qty = 1;
 
     char input_cust_name[128] = "";
@@ -52,12 +52,17 @@ public:
     int input_buy_product_idx = 0;
     int input_buy_supplier_idx = 0;
     int input_buy_qty = 1;
-
+    int input_buy_cat_idx = 0;
+    int input_sell_product_cat_idx = 0;
+    
     char input_buy_animal_name[128] = "";
     int input_buy_animal_sup_idx = 0;
     int input_buy_animal_species_idx = 0;
     int input_buy_animal_breed_idx = 0;
     float input_buy_animal_price = 0.0f;
+
+    bool show_buy_cage = false;
+    int input_buy_cage_species_idx = 0;
 
     AppUI();
     void Render();

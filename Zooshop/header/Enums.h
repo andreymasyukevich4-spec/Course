@@ -11,6 +11,7 @@ enum class AnimalSpecies {
 enum class ProductCategory {
     Food,
     Toy,
+    Cage,
     Medicine
 };
 
@@ -33,5 +34,11 @@ enum class AnimalBreed {
     Cat_Mestizo,
     Fish_Guppy,
     Fish_Goldfish,
-    Fish_Angelfish
+    Fish_Angelfish,
+    Parrot_Macaw,
+    Parrot_Cockatiel,
+    Parrot_Budgie,
+    GuineaPig_American,
+    GuineaPig_Peruvian,
+    GuineaPig_Rex
 };

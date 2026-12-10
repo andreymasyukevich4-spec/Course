@@ -157,3 +157,22 @@ logs/
 # Документация сборки (если генерируется)
 docs/_build/
 site/
+
+# Папка со сборкой (мусор)
+build/
+out/
+cmake-build-debug/
+cmake-build-release/
+
+# Файлы Visual Studio
+.vs/
+*.vcxproj*
+*.sln
+*.user
+
+# Системные файлы
+.DS_Store
+Thumbs.db
+
+# Если не хочешь, чтобы ImGui вообще попадал в твой репозиторий (лучше оставить, если у тебя нет сабмодуля)
+# libs/imgui/
