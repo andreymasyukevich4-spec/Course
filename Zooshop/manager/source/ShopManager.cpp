@@ -10,7 +10,7 @@ ShopManager::ShopManager() {
     nextCustomerId = 4;
     streetAnimalCounter = 1;
     
-    suppliers.push_back(Supplier(1, "ООО ЗооОпт", "8-800-111-22-33"));
+    suppliers.push_back(Supplier(1, "ООО ЗооОпт", "+375-29-111-22-33"));
     suppliers.push_back(Supplier(2, "ИП Иванов", "+375-29-444-55-66"));
     suppliers.push_back(Supplier(3, "ЗооТрейд", "+375-33-333-44-55"));
     
