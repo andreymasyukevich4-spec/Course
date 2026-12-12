@@ -174,5 +174,5 @@ cmake-build-release/
 .DS_Store
 Thumbs.db
 
-# Если не хочешь, чтобы ImGui вообще попадал в твой репозиторий (лучше оставить, если у тебя нет сабмодуля)
-# libs/imgui/
+# Библиотека ImGui
+libs/imgui/
