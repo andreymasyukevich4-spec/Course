@@ -20,7 +20,7 @@ public:
     bool show_buy_stock = false;
     bool show_sell_animal = false;
     bool show_sell_product = false;
-    
+    bool show_move_animal = false;
     bool input_sell_with_cage = false;
 
     char input_name[128] = "";
@@ -36,7 +36,7 @@ public:
     float input_product_price = 0.0f;
     int input_product_cat_idx = 0;
     int input_product_species_idx = 0;
-
+    int input_move_cage_id = 1;
     int input_customer_idx = 0;
     int input_sell_animal_customer_idx = 0;
     
@@ -63,6 +63,14 @@ public:
 
     bool show_buy_cage = false;
     int input_buy_cage_species_idx = 0;
+
+    bool quiz_active = false;
+    int quiz_answers[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+    AnimalSpecies quiz_result_species;
+    AnimalBreed quiz_result_breed;
+    int quiz_created_animal_id = -1;
+    bool quiz_completed = false;
+    void RunQuiz();
 
     AppUI();
     void Render();

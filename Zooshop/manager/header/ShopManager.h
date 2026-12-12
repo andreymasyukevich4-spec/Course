@@ -18,11 +18,17 @@ public:
     OperationLog logger;
     
     double shopBalance;
-    int nextAnimalId;
     int nextProductId;
     int nextSupplierId;
     int nextCustomerId;
     int streetAnimalCounter;
+    
+    int nextAnimalId;   
+    int idCounterDog;
+    int idCounterCat;
+    int idCounterParrot;
+    int idCounterFish;
+    int idCounterGuineaPig;
 
     ShopManager();
     bool sellItem(int productId, int qty, int customerId);
@@ -36,13 +42,15 @@ public:
     bool vaccinateAnimal(int animalId);
     bool cureAnimal(int animalId);
     
+    bool moveAnimalToCage(int animalId, int newCageId);
+    int getFreeCage(AnimalSpecies species, bool buyNew);
+    int getCageLimit(AnimalSpecies species);
+    std::string getCageTypeName(AnimalSpecies species);
+    double getCagePrice(AnimalSpecies species);
+    int generateSerial(AnimalSpecies species);
+    bool hasCageInStock(AnimalSpecies species);
+    
     bool isAnimalNameTaken(const std::string& name);
     bool isProductNameTaken(const std::string& name);
     bool isSupplierNameTaken(const std::string& name);
-    bool hasCageInStock(AnimalSpecies species);
-
-    bool isCageFull(int cageId, AnimalSpecies species);
-    int getFreeCage(AnimalSpecies species, bool buyNew);
-    std::string getCageTypeName(AnimalSpecies species);
-    double getCagePrice(AnimalSpecies species);
 };
