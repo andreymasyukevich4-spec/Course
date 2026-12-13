@@ -765,42 +765,41 @@ void AppUI::RunQuiz() {
         if (ImGui::Button("Пройти заново", ImVec2(150, 40))) {
             quiz_active = false;
             quiz_completed = false;
+            quiz_created_animal_id = -1;
         }
         ImGui::SameLine();
         
-        if (quiz_created_animal_id == -1) {
-            if (ImGui::Button("Завести этого питомца", ImVec2(250, 40))) {
-                int freeCage = shop.getFreeCage(quiz_result_species, true);
-                if (freeCage != -1) {
-                    std::string name = "Питомец_" + std::to_string(rand() % 1000);
-                    int newId = shop.generateSerial(quiz_result_species);
-                    
-                    double price = 3000.0;
-                    if (quiz_result_species == AnimalSpecies::Cat) price = 5000.0;
-                    else if (quiz_result_species == AnimalSpecies::Dog) price = 7000.0;
-                    else if (quiz_result_species == AnimalSpecies::Parrot) price = 3000.0;
-                    else if (quiz_result_species == AnimalSpecies::Fish) price = 500.0;
-                    else if (quiz_result_species == AnimalSpecies::GuineaPig) price = 1500.0;
-
-                    Animal newAnimal(newId, 1, name, quiz_result_species, quiz_result_breed, AnimalStatus::Healthy, "Здоров", 50, freeCage, price);
-                    newAnimal.history[0].time = shop.logger.getTimeString();
-                    shop.animals.push_back(newAnimal);
-                    
-                    shop.logger.addLog("Создан питомец по квизу: [" + std::to_string(newId) + "] " + name);
-                    quiz_created_animal_id = newId; 
-                } else {
-                    shop.logger.addLog("Ошибка: Нет свободных мест для " + shop.getCageTypeName(quiz_result_species));
+        if (ImGui::Button("Купить (Проверить наличие)", ImVec2(250, 40))) {
+            int found_animal_idx = -1;
+            for (size_t i = 0; i < shop.animals.size(); i++) {
+                if (shop.animals[i].isAlive() && !shop.animals[i].isSold() && 
+                    shop.animals[i].species == quiz_result_species && 
+                    shop.animals[i].breed == quiz_result_breed) {
+                    found_animal_idx = i;
+                    break;
                 }
             }
-        } else {
-            if (ImGui::Button("Оформить продажу (Купить)", ImVec2(250, 40))) {
-                for (size_t i = 0; i < shop.animals.size(); i++) {
-                    if (shop.animals[i].id == quiz_created_animal_id) {
-                        selected_animal = i;
-                        show_sell_animal = true;
+
+            if (found_animal_idx != -1) {
+                selected_animal = found_animal_idx;
+                show_sell_animal = true;
+            } else {
+                shop.logger.addLog("В магазине нет такого животного. Требуется заказ у поставщика.");
+                
+                input_buy_animal_species_idx = (int)quiz_result_species;
+                
+                std::vector<AnimalBreed> breeds;
+                std::vector<const char*> names;
+                GetBreedsForSpecies(quiz_result_species, breeds, names);
+                
+                for (size_t i = 0; i < breeds.size(); i++) {
+                    if (breeds[i] == quiz_result_breed) {
+                        input_buy_animal_breed_idx = i;
                         break;
                     }
                 }
+                
+                show_buy_animal = true;
             }
         }
     }
