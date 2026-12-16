@@ -5,6 +5,7 @@
 #include <tchar.h>
 #include "Zooshop/header/AppUI.h"
 #include <cstring>
+#include <curl/curl.h>
 
 static ID3D11Device*            g_pd3dDevice = nullptr;
 static ID3D11DeviceContext*     g_pd3dDeviceContext = nullptr;
@@ -40,6 +41,7 @@ int main(int, char**) {
     ImGui_ImplWin32_Init(hwnd);
     ImGui_ImplDX11_Init(g_pd3dDevice, g_pd3dDeviceContext);
 
+    curl_global_init(CURL_GLOBAL_DEFAULT);
     AppUI app;
 
     bool done = false;
@@ -75,6 +77,8 @@ int main(int, char**) {
     ::DestroyWindow(hwnd);
     ::UnregisterClassW(wc.lpszClassName, wc.hInstance);
 
+    curl_global_cleanup();
+    
     return 0;
 }
 

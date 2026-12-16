@@ -105,7 +105,12 @@ void AppUI::Render() {
 
             ImGui::SameLine();
             ImGui::SetNextItemWidth(250);
+            ImGui::SetNextItemWidth(200);
             ImGui::InputText("Фильтр (кличка/порода)", filter_animal, IM_ARRAYSIZE(filter_animal));
+            ImGui::SameLine();
+            const char* species_filter_names[] = { "Все", "Собаки", "Коты", "Попугаи", "Рыбки", "Морские свинки" };
+            ImGui::SetNextItemWidth(150);
+            ImGui::Combo("Вид", &filter_species_idx, species_filter_names, IM_ARRAYSIZE(species_filter_names));
             
             float availWidth = ImGui::GetContentRegionAvail().x;
             float leftWidth = availWidth * 0.7f;
@@ -124,7 +129,10 @@ void AppUI::Render() {
                 ImGui::TableHeadersRow();
 
                 for (size_t i = 0; i < shop.animals.size(); i++) {
-                    if (!MatchesFilter(shop.animals[i].name.c_str(), filter_animal) && !MatchesFilter(GetBreedName(shop.animals[i].breed), filter_animal)) continue;
+                   if (filter_species_idx != 0 && (int)shop.animals[i].species != filter_species_idx - 1) continue;
+                    if (!MatchesFilter(shop.animals[i].name.c_str(), filter_animal) &&
+                        !MatchesFilter(GetBreedName(shop.animals[i].breed), filter_animal) &&
+                        !MatchesFilter(GetSpeciesName(shop.animals[i].species), filter_animal)) continue;
 
                     ImGui::TableNextRow();
                     ImGui::TableSetColumnIndex(0);
@@ -329,6 +337,58 @@ void AppUI::Render() {
 
         if (ImGui::BeginTabItem("Подбор питомца")) {
             RunQuiz();
+            ImGui::EndTabItem();
+        }
+
+        if (ImGui::BeginTabItem("Рассылка")) {
+            ImGui::Text("Выберите проданное животное для отправки напоминания о вакцинации:");
+            ImGui::Separator();
+
+            std::vector<int> sold_indices;
+            for (size_t i = 0; i < shop.animals.size(); i++) {
+                if (shop.animals[i].isSold() && shop.animals[i].isAlive()) {
+                    sold_indices.push_back(i);
+                }
+            }
+
+            if (sold_indices.empty()) {
+                ImGui::TextColored(ImVec4(1, 0.5f, 0, 1), "Нет проданных животных для рассылки.");
+            } else {
+                static int selected_mail_idx = 0;
+                if (selected_mail_idx >= (int)sold_indices.size()) selected_mail_idx = 0;
+
+                ImGui::PushItemWidth(350);
+                std::string preview = "[" + std::to_string(shop.animals[sold_indices[selected_mail_idx]].id) + "] " + shop.animals[sold_indices[selected_mail_idx]].name;
+                if (ImGui::BeginCombo("Животное", preview.c_str())) {
+                    for (int i = 0; i < (int)sold_indices.size(); i++) {
+                        int idx = sold_indices[i];
+                        std::string label = "[" + std::to_string(shop.animals[idx].id) + "] " + shop.animals[idx].name + " (" + GetSpeciesName(shop.animals[idx].species) + ")";
+                        if (ImGui::Selectable(label.c_str(), selected_mail_idx == i)) {
+                            selected_mail_idx = i;
+                        }
+                    }
+                    ImGui::EndCombo();
+                }
+                ImGui::PopItemWidth();
+
+                int chosen_idx = sold_indices[selected_mail_idx];
+
+                ImGui::Spacing();
+                ImGui::Text("Сер. номер: %d", shop.animals[chosen_idx].id);
+                ImGui::Text("Кличка: %s", shop.animals[chosen_idx].name.c_str());
+                ImGui::Text("Вид: %s", GetSpeciesName(shop.animals[chosen_idx].species));
+                ImGui::Text("Порода: %s", GetBreedName(shop.animals[chosen_idx].breed));
+                ImGui::Text("Статус вакцинации: %s", shop.animals[chosen_idx].vaccinations.empty() ? "Не вакцинировано" : "Вакцинировано");
+
+                ImGui::Spacing();
+                if (ImGui::Button("Отправить напоминание о вакцинации", ImVec2(300, 40))) {
+                    shop.sendVaccinationReminder(shop.animals[chosen_idx].id);
+                }
+
+                if (shop.animals[chosen_idx].reminderVaccinationSent) {
+                    ImGui::TextColored(ImVec4(0.2f, 1.0f, 0.2f, 1.0f), "Напоминание уже отправлено.");
+                }
+            }
             ImGui::EndTabItem();
         }
 

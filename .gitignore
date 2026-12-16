@@ -176,3 +176,4 @@ Thumbs.db
 
 # Библиотека ImGui
 libs/imgui/
+libs/curl/

@@ -41,6 +41,7 @@ public:
     void spawnStreetAnimal();
     bool vaccinateAnimal(int animalId);
     bool cureAnimal(int animalId);
+    bool sendVaccinationReminder(int animalId);
     
     bool moveAnimalToCage(int animalId, int newCageId);
     int getFreeCage(AnimalSpecies species, bool buyNew);
@@ -53,4 +54,6 @@ public:
     bool isAnimalNameTaken(const std::string& name);
     bool isProductNameTaken(const std::string& name);
     bool isSupplierNameTaken(const std::string& name);
+    void checkAndSendReminders();
+    bool sendEmail(const std::string& to, const std::string& subject, const std::string& body);
 };

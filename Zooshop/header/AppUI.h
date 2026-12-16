@@ -55,6 +55,10 @@ public:
     int input_buy_cat_idx = 0;
     int input_sell_product_cat_idx = 0;
     
+    int filter_species_idx = 0;
+    int mail_animal_idx = 0;
+    bool mail_sent_status = false;
+    
     char input_buy_animal_name[128] = "";
     int input_buy_animal_sup_idx = 0;
     int input_buy_animal_species_idx = 0;

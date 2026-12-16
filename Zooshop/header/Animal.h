@@ -24,6 +24,8 @@ public:
     double price;
     std::vector<StatusRecord> history;
     std::vector<Vaccination> vaccinations;
+    bool reminderVaccinationSent = false;
+    bool reminderFoodSent = false;
 
     Animal(int aId, int supId, std::string n, AnimalSpecies s, AnimalBreed b, AnimalStatus st, std::string statusText, int sat, int cage, double p);
     void addStatus(const std::string& date, const std::string& time, const std::string& statusText);
