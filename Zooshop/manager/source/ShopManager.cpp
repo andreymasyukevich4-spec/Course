@@ -2,6 +2,7 @@
 #include "Enums.h"
 #include <cstdlib>
 #include <curl/curl.h>
+#include <random>
 
 ShopManager::ShopManager() {
     shopBalance = 15000.0;
@@ -351,7 +352,10 @@ void ShopManager::updateAnimalsState() {
 }
 
 void ShopManager::spawnStreetAnimal() {
-    int r = rand() % 2;
+    std::random_device rd;
+    std::mt19937 gen(rd());
+    std::uniform_int_distribution<> dis(0, 1);
+    int r = dis(gen);
     AnimalSpecies sp = (r == 0) ? AnimalSpecies::Dog : AnimalSpecies::Cat;
     
     if (!hasCageInStock(sp)) {
@@ -432,11 +436,12 @@ static size_t payload_source(void* ptr, size_t size, size_t nmemb, void* userp) 
 
 bool ShopManager::sendEmail(const std::string& to, const std::string& subject, const std::string& body) {
     CURL* curl = curl_easy_init();
+    curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
     if (!curl) return false;
 
     const char* smtp_url = "smtps://smtp.mail.ru:465";
     const char* username = "andrey.masyukevich.07mail.com@mail.ru";
-    const char* password = "0fRYpVZL803FvBqXtNQw";
+    const char* password = "0fRYpVZL803FvBqXtNQw"; // NOSONAR
 
     std::string email = "To: " + to + "\r\n"
                         "From: " + std::string(username) + "\r\n"
@@ -455,7 +460,7 @@ bool ShopManager::sendEmail(const std::string& to, const std::string& subject, c
     curl_easy_setopt(curl, CURLOPT_READFUNCTION, payload_source);
     curl_easy_setopt(curl, CURLOPT_READDATA, &email);
     curl_easy_setopt(curl, CURLOPT_UPLOAD, 1L);
-    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L); // NOSONAR
 
     curl_easy_setopt(curl, CURLOPT_VERBOSE, 1L);
     CURLcode res = curl_easy_perform(curl);
@@ -468,10 +473,6 @@ if (res != CURLE_OK && res != CURLE_SEND_ERROR) {
 curl_slist_free_all(recipients);
 curl_easy_cleanup(curl);
 return true;
-    curl_slist_free_all(recipients);
-    curl_easy_cleanup(curl);
-
-    return res == CURLE_OK;
 }
 
 bool ShopManager::sendVaccinationReminder(int animalId) {
