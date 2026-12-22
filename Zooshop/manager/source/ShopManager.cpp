@@ -22,8 +22,8 @@ static size_t payload_source(void* ptr, size_t size, size_t nmemb, void* userp) 
 }
 
 int ShopManager::randomInt(int maxValue) {
-    static std::mt19937 gen(std::random_device{}());
     if (maxValue <= 0) return 0;
+    static std::mt19937 gen(static_cast<unsigned int>(std::time(nullptr)));
     std::uniform_int_distribution<> dis(0, maxValue - 1);
     return dis(gen);
 }
@@ -457,7 +457,7 @@ bool ShopManager::sendEmail(const std::string& to, const std::string& subject, c
     curl_easy_setopt(curl, CURLOPT_UPLOAD, 1L);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L); // NOSONAR
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L); // NOSONAR
-    curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
+    curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2 | CURL_SSLVERSION_MAX_TLSv1_2);
 
     CURLcode res = curl_easy_perform(curl);
     curl_slist_free_all(recipients);
