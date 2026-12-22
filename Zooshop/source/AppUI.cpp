@@ -1,9 +1,11 @@
 #include "AppUI.h"
+#include "ShopException.h"
 #include "imgui.h"
 #include <cstring>
 #include <cctype>
 #include <cstdlib>
 #include <vector>
+#include <random>
 
 AppUI::AppUI() {}
 
@@ -110,13 +112,13 @@ void AppUI::Render() {
     ImGuiViewport* viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->WorkPos);
     ImGui::SetNextWindowSize(viewport->WorkSize);
-    
+
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-    
+
     ImGui::Begin("MainWindow", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus);
-    
+
     ImGui::PopStyleVar(3);
 
     ImGui::SetCursorPos(ImVec2(10, 10));
@@ -127,11 +129,14 @@ void AppUI::Render() {
     ImGui::BeginChild("MainContent", ImVec2(0, 0), false);
 
     if (ImGui::BeginTabBar("MainTabs")) {
-        
+
         if (ImGui::BeginTabItem("Животные")) {
             ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.2f, 0.6f, 0.2f, 1.0f));
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.3f, 0.7f, 0.3f, 1.0f));
-            if (ImGui::Button("Найти на улице")) shop.spawnStreetAnimal();
+            if (ImGui::Button("Найти на улице")) {
+                try { shop.spawnStreetAnimal(); }
+                catch (const ShopException& e) { shop.logger.addLog(e.what()); }
+            }
             ImGui::SameLine();
             if (ImGui::Button("Купить у поставщика")) show_buy_animal = true;
             ImGui::PopStyleColor(2);
@@ -143,7 +148,7 @@ void AppUI::Render() {
             const char* species_filter_names[] = { "Все", "Собаки", "Коты", "Попугаи", "Рыбки", "Морские свинки" };
             ImGui::SetNextItemWidth(150);
             ImGui::Combo("Вид", &filter_species_idx, species_filter_names, IM_ARRAYSIZE(species_filter_names));
-            
+
             float availWidth = ImGui::GetContentRegionAvail().x;
             float leftWidth = availWidth * 0.7f;
             float rightWidth = availWidth * 0.3f - 8.0f;
@@ -179,7 +184,7 @@ void AppUI::Render() {
                     ImGui::TableSetColumnIndex(5);
                     if (shop.animals[i].satiety < 20) ImGui::TextColored(ImVec4(1, 0, 0, 1), "%d%%", shop.animals[i].satiety);
                     else ImGui::Text("%d%%", shop.animals[i].satiety);
-                    
+
                     ImGui::TableSetColumnIndex(6); ImGui::Text("%.2f", shop.animals[i].price);
                     ImGui::TableSetColumnIndex(7);
                     if (!shop.animals[i].isAlive()) ImGui::TextColored(ImVec4(1, 0, 0, 1), "МЕРТВ");
@@ -197,14 +202,14 @@ void AppUI::Render() {
                 ImGui::TextColored(ImVec4(0.8f, 0.8f, 1.0f, 1.0f), "Редактирование:");
                 ImGui::Text("Сер. номер: %d", shop.animals[selected_animal].id);
                 ImGui::Separator();
-                
+
                 char name_buf[128];
                 strcpy_s(name_buf, shop.animals[selected_animal].name.c_str());
                 if (ImGui::InputText("Кличка", name_buf, IM_ARRAYSIZE(name_buf), ImGuiInputTextFlags_EnterReturnsTrue)) {
                     shop.animals[selected_animal].name = name_buf;
                     shop.logger.addLog("Изменена кличка животного [" + std::to_string(shop.animals[selected_animal].id) + "] на " + std::string(name_buf));
                 }
-                
+
                 float price_f = (float)shop.animals[selected_animal].price;
                 if (ImGui::InputFloat("Цена", &price_f, 0, 0, "%.2f", ImGuiInputTextFlags_EnterReturnsTrue)) {
                     shop.animals[selected_animal].price = price_f;
@@ -222,15 +227,27 @@ void AppUI::Render() {
 
                     ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.7f, 0.5f, 0.2f, 1.0f));
                     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.8f, 0.6f, 0.3f, 1.0f));
-                    if (ImGui::Button("Покормить")) shop.feedAnimal(shop.animals[selected_animal].id);
-                    if (ImGui::Button("Поиграть")) shop.playWithAnimal(shop.animals[selected_animal].id);
-                    
-                    if (shop.animals[selected_animal].species != AnimalSpecies::Fish) {
-                        if (ImGui::Button("Вакцинировать")) shop.vaccinateAnimal(shop.animals[selected_animal].id);
+                    if (ImGui::Button("Покормить")) {
+                        try { shop.feedAnimal(shop.animals[selected_animal].id); }
+                        catch (const ShopException& e) { shop.logger.addLog(e.what()); }
                     }
-                    
+                    if (ImGui::Button("Поиграть")) {
+                        try { shop.playWithAnimal(shop.animals[selected_animal].id); }
+                        catch (const ShopException& e) { shop.logger.addLog(e.what()); }
+                    }
+
+                    if (shop.animals[selected_animal].species != AnimalSpecies::Fish) {
+                        if (ImGui::Button("Вакцинировать")) {
+                            try { shop.vaccinateAnimal(shop.animals[selected_animal].id); }
+                            catch (const ShopException& e) { shop.logger.addLog(e.what()); }
+                        }
+                    }
+
                     if (shop.animals[selected_animal].status == AnimalStatus::Sick) {
-                        if (ImGui::Button("Лечить")) shop.cureAnimal(shop.animals[selected_animal].id);
+                        if (ImGui::Button("Лечить")) {
+                            try { shop.cureAnimal(shop.animals[selected_animal].id); }
+                            catch (const ShopException& e) { shop.logger.addLog(e.what()); }
+                        }
                     }
                     if (ImGui::Button("Переместить в клетку")) {
                         input_move_cage_id = shop.animals[selected_animal].cageId;
@@ -238,7 +255,7 @@ void AppUI::Render() {
                     }
                     ImGui::PopStyleColor(2);
                 }
-                
+
                 if (!shop.animals[selected_animal].isAlive() || shop.animals[selected_animal].isSold()) {
                     ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.8f, 0.2f, 0.2f, 1.0f));
                     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.9f, 0.3f, 0.3f, 1.0f));
@@ -248,7 +265,7 @@ void AppUI::Render() {
                     }
                     ImGui::PopStyleColor(2);
                 }
-                
+
                 if (selected_animal != -1 && selected_animal < (int)shop.animals.size()) {
                     ImGui::Separator();
                     ImGui::Text("История:");
@@ -277,9 +294,9 @@ void AppUI::Render() {
                 input_sell_product_qty = 1;
             }
             ImGui::PopStyleColor(2);
-            
+
             ImGui::Spacing();
-            
+
             if (ImGui::BeginTable("table_products", 4, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable)) {
                 ImGui::TableSetupColumn("Название");
                 ImGui::TableSetupColumn("Остаток");
@@ -290,7 +307,7 @@ void AppUI::Render() {
                 for (int cat = 0; cat < 4; cat++) {
                     ProductCategory category = static_cast<ProductCategory>(cat);
                     const char* cat_name = (cat == 0) ? "КОРМА" : (cat == 1) ? "ИГРУШКИ" : (cat == 2) ? "КЛЕТКИ" : "МЕДИКАМЕНТЫ";
-                    
+
                     ImGui::TableNextRow();
                     ImGui::TableSetColumnIndex(0);
                     ImGui::TextColored(ImVec4(0.8f, 0.8f, 0.2f, 1.0f), "--- %s ---", cat_name);
@@ -303,7 +320,7 @@ void AppUI::Render() {
                             ImGui::TableSetColumnIndex(1); ImGui::Text("%d", p.stock);
                             ImGui::TableSetColumnIndex(2); ImGui::Text("%.2f / %.2f", p.purchasePrice, p.price);
                             ImGui::TableSetColumnIndex(3);
-                            
+
                             if (ImGui::SmallButton(("Купить##" + std::to_string(p.id)).c_str())) {
                                 if (shop.shopBalance >= p.purchasePrice) {
                                     shop.shopBalance -= p.purchasePrice;
@@ -326,7 +343,7 @@ void AppUI::Render() {
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.3f, 0.7f, 0.3f, 1.0f));
             if (ImGui::Button("Добавить поставщика")) show_add_supplier = true;
             ImGui::PopStyleColor(2);
-            
+
             ImGui::Spacing();
             if (ImGui::BeginTable("table_suppliers", 3, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable)) {
                 ImGui::TableSetupColumn("ID");
@@ -349,7 +366,7 @@ void AppUI::Render() {
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.3f, 0.7f, 0.3f, 1.0f));
             if (ImGui::Button("Добавить покупателя")) show_add_customer = true;
             ImGui::PopStyleColor(2);
-            
+
             ImGui::Spacing();
             if (ImGui::BeginTable("table_customers", 3, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable)) {
                 ImGui::TableSetupColumn("ID");
@@ -435,8 +452,18 @@ void AppUI::Render() {
             ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.2f, 0.6f, 0.2f, 1.0f));
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.3f, 0.7f, 0.3f, 1.0f));
             if (ImGui::Button("Сохранить данные")) {
-                shop.saveData("zoo_data.txt");
+                shop.saveData("C:/Users/Omen/Desktop/Cursach/zoo_data.txt");
                 show_save_notification = true;
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Сохранить лог")) {
+                shop.saveLog("C:/Users/Omen/Desktop/Cursach/zoo_log.txt");
+                show_save_notification = true;
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Создать репорт")) {
+                shop.saveReport("C:/Users/Omen/Desktop/Cursach/zoo_report.txt");
+                shop.logger.addLog("Создан отчёт: zoo_report.txt");
             }
             ImGui::PopStyleColor(2);
             ImGui::Spacing();
@@ -446,7 +473,7 @@ void AppUI::Render() {
 
         ImGui::EndTabBar();
     }
-    
+
     ImGui::EndChild();
     ImGui::End();
 
@@ -456,7 +483,7 @@ void AppUI::Render() {
             AnimalSpecies sp = shop.animals[selected_animal].species;
             ImGui::Text("Животное: %s", shop.animals[selected_animal].name.c_str());
             ImGui::Text("Тип: %s (вместимость: %d)", shop.getCageTypeName(sp).c_str(), shop.getCageLimit(sp));
-            
+
             ImGui::PushItemWidth(200);
             ImGui::InputInt("Номер места", &input_move_cage_id);
             if (input_move_cage_id < 1) input_move_cage_id = 1;
@@ -464,9 +491,13 @@ void AppUI::Render() {
 
             ImGui::Separator();
             if (ImGui::Button("Переместить", ImVec2(120, 30))) {
-                if (shop.moveAnimalToCage(shop.animals[selected_animal].id, input_move_cage_id)) {
-                    show_move_animal = false;
-                    ImGui::CloseCurrentPopup();
+                try {
+                    if (shop.moveAnimalToCage(shop.animals[selected_animal].id, input_move_cage_id)) {
+                        show_move_animal = false;
+                        ImGui::CloseCurrentPopup();
+                    }
+                } catch (const ShopException& e) {
+                    shop.logger.addLog(e.what());
                 }
             }
             ImGui::SameLine();
@@ -481,7 +512,7 @@ void AppUI::Render() {
     if (show_sell_product) ImGui::OpenPopup("Продать товар");
     if (ImGui::BeginPopupModal("Продать товар", &show_sell_product, ImGuiWindowFlags_AlwaysAutoResize)) {
         ImGui::PushItemWidth(300);
-        
+
         if (ImGui::BeginCombo("Покупатель", shop.customers.empty() ? "Нет" : shop.customers[input_sell_product_customer_idx].fullName.c_str())) {
             for (int i = 0; i < (int)shop.customers.size(); i++) {
                 if (ImGui::Selectable(shop.customers[i].fullName.c_str(), input_sell_product_customer_idx == i)) {
@@ -490,7 +521,7 @@ void AppUI::Render() {
             }
             ImGui::EndCombo();
         }
-        
+
         const char* cat_names[] = { "Корма", "Игрушки", "Клетки", "Медикаменты" };
         if (ImGui::BeginCombo("Категория", cat_names[input_sell_product_cat_idx])) {
             for (int i = 0; i < 4; i++) {
@@ -501,7 +532,7 @@ void AppUI::Render() {
             }
             ImGui::EndCombo();
         }
-        
+
         std::vector<int> available_indices;
         for (int i = 0; i < (int)shop.products.size(); i++) {
             if ((int)shop.products[i].category == input_sell_product_cat_idx) available_indices.push_back(i);
@@ -520,22 +551,26 @@ void AppUI::Render() {
             }
             ImGui::EndCombo();
         }
-        
+
         ImGui::InputInt("Количество", &input_sell_product_qty);
         if (input_sell_product_qty < 1) input_sell_product_qty = 1;
-        
+
         if (input_sell_product_idx >= 0 && input_sell_product_idx < (int)shop.products.size()) {
             ImGui::Text("Сумма: %.2f руб.", shop.products[input_sell_product_idx].price * input_sell_product_qty);
         }
         ImGui::PopItemWidth();
-        
+
         ImGui::Separator();
-        
+
         if (ImGui::Button("Продать")) {
             if (input_sell_product_idx >= 0 && input_sell_product_idx < (int)shop.products.size() && !shop.customers.empty()) {
-                if (shop.sellItem(shop.products[input_sell_product_idx].id, input_sell_product_qty, shop.customers[input_sell_product_customer_idx].id)) {
-                    show_sell_product = false;
-                    ImGui::CloseCurrentPopup();
+                try {
+                    if (shop.sellItem(shop.products[input_sell_product_idx].id, input_sell_product_qty, shop.customers[input_sell_product_customer_idx].id)) {
+                        show_sell_product = false;
+                        ImGui::CloseCurrentPopup();
+                    }
+                } catch (const ShopException& e) {
+                    shop.logger.addLog(e.what());
                 }
             }
         }
@@ -552,10 +587,10 @@ void AppUI::Render() {
         if (selected_animal != -1) {
             ImGui::TextColored(ImVec4(0.8f, 0.8f, 1.0f, 1.0f), "Оформление продажи:");
             ImGui::Separator();
-            
+
             ImGui::Text("Животное: %s (%s)", shop.animals[selected_animal].name.c_str(), GetBreedName(shop.animals[selected_animal].breed));
             ImGui::Text("Цена животного: %.2f руб.", shop.animals[selected_animal].price);
-            
+
             ImGui::PushItemWidth(300);
             if (ImGui::BeginCombo("Покупатель", shop.customers.empty() ? "Нет" : shop.customers[input_sell_animal_customer_idx].fullName.c_str())) {
                 for (int i = 0; i < (int)shop.customers.size(); i++) {
@@ -566,29 +601,33 @@ void AppUI::Render() {
                 ImGui::EndCombo();
             }
             ImGui::PopItemWidth();
-            
+
             ImGui::Checkbox("Продать с клеткой/вольером", &input_sell_with_cage);
-            
+
             float total = (float)shop.animals[selected_animal].price;
             if (input_sell_with_cage) {
                 float cagePrice = (float)shop.getCagePrice(shop.animals[selected_animal].species) * 0.5f;
                 ImGui::Text("Клетка (%s): %.2f руб.", shop.getCageTypeName(shop.animals[selected_animal].species).c_str(), cagePrice);
                 total += cagePrice;
             }
-            
+
             ImGui::Separator();
             ImGui::TextColored(ImVec4(1, 1, 0, 1), "ИТОГО К ОПЛАТЕ: %.2f руб.", total);
             ImGui::Separator();
-            
+
             if (ImGui::Button("Оформить продажу", ImVec2(150, 30))) {
-                if (shop.sellAnimal(shop.animals[selected_animal].id, shop.customers[input_sell_animal_customer_idx].id, input_sell_with_cage)) {
-                    if (shop.animals[selected_animal].id == quiz_created_animal_id) {
-                        quiz_created_animal_id = -1;
-                        quiz_active = false;
-                        quiz_completed = false;
+                try {
+                    if (shop.sellAnimal(shop.animals[selected_animal].id, shop.customers[input_sell_animal_customer_idx].id, input_sell_with_cage)) {
+                        if (shop.animals[selected_animal].id == quiz_created_animal_id) {
+                            quiz_created_animal_id = -1;
+                            quiz_active = false;
+                            quiz_completed = false;
+                        }
+                        show_sell_animal = false;
+                        ImGui::CloseCurrentPopup();
                     }
-                    show_sell_animal = false;
-                    ImGui::CloseCurrentPopup();
+                } catch (const ShopException& e) {
+                    shop.logger.addLog(e.what());
                 }
             }
             ImGui::SameLine();
@@ -603,12 +642,12 @@ void AppUI::Render() {
     if (show_buy_stock) ImGui::OpenPopup("Закупка товара");
     if (ImGui::BeginPopupModal("Закупка товара", &show_buy_stock, ImGuiWindowFlags_AlwaysAutoResize)) {
         ImGui::PushItemWidth(300);
-        
+
         if (ImGui::BeginCombo("Поставщик", shop.suppliers.empty() ? "Нет" : shop.suppliers[input_buy_supplier_idx].name.c_str())) {
             for (int i = 0; i < (int)shop.suppliers.size(); i++) if (ImGui::Selectable(shop.suppliers[i].name.c_str(), input_buy_supplier_idx == i)) input_buy_supplier_idx = i;
             ImGui::EndCombo();
         }
-        
+
         const char* cat_names[] = { "Корма", "Игрушки", "Клетки", "Медикаменты" };
         if (ImGui::BeginCombo("Категория", cat_names[input_buy_cat_idx])) {
             for (int i = 0; i < 4; i++) {
@@ -650,8 +689,12 @@ void AppUI::Render() {
 
         if (ImGui::Button("Закупить")) {
             if (input_buy_product_idx >= 0 && input_buy_product_idx < (int)shop.products.size() && !shop.suppliers.empty()) {
-                if (shop.buyStock(shop.products[input_buy_product_idx].id, shop.suppliers[input_buy_supplier_idx].id, input_buy_qty)) {
-                    show_buy_stock = false; ImGui::CloseCurrentPopup();
+                try {
+                    if (shop.buyStock(shop.products[input_buy_product_idx].id, shop.suppliers[input_buy_supplier_idx].id, input_buy_qty)) {
+                        show_buy_stock = false; ImGui::CloseCurrentPopup();
+                    }
+                } catch (const ShopException& e) {
+                    shop.logger.addLog(e.what());
                 }
             }
         }
@@ -667,7 +710,7 @@ void AppUI::Render() {
             for (int i = 0; i < (int)shop.suppliers.size(); i++) if (ImGui::Selectable(shop.suppliers[i].name.c_str(), input_buy_animal_sup_idx == i)) input_buy_animal_sup_idx = i;
             ImGui::EndCombo();
         }
-        
+
         const char* species_names[] = { "Собака", "Кот", "Попугай", "Рыбка", "Морская свинка" };
         if (ImGui::BeginCombo("Вид", species_names[input_buy_animal_species_idx])) {
             for (int i = 0; i < 5; i++) {
@@ -682,7 +725,7 @@ void AppUI::Render() {
         std::vector<AnimalBreed> available_breeds;
         std::vector<const char*> breed_names_vec;
         GetBreedsForSpecies(static_cast<AnimalSpecies>(input_buy_animal_species_idx), available_breeds, breed_names_vec);
-        
+
         if (ImGui::BeginCombo("Порода", breed_names_vec[input_buy_animal_breed_idx])) {
             for (int i = 0; i < (int)breed_names_vec.size(); i++) {
                 if (ImGui::Selectable(breed_names_vec[i], input_buy_animal_breed_idx == i)) input_buy_animal_breed_idx = i;
@@ -693,25 +736,29 @@ void AppUI::Render() {
         ImGui::InputText("Кличка", input_buy_animal_name, IM_ARRAYSIZE(input_buy_animal_name));
         ImGui::InputFloat("Цена продажи", &input_buy_animal_price);
         ImGui::PopItemWidth();
-        
+
         if (!shop.suppliers.empty()) {
             ImGui::Text("Закупочная цена: %.2f руб.", input_buy_animal_price * 0.7f);
         }
-        
+
         ImGui::Separator();
         if (ImGui::Button("Купить")) {
             if (!shop.suppliers.empty()) {
-                AnimalSpecies sp = static_cast<AnimalSpecies>(input_buy_animal_species_idx);
-                int freeCage = shop.getFreeCage(sp, true);
-                if (freeCage == -1) {
-                    shop.logger.addLog("Ошибка: Нет свободных мест и недостаточно средств для " + shop.getCageTypeName(sp));
-                } else {
-                    AnimalBreed br = available_breeds[input_buy_animal_breed_idx];
-                    if (shop.buyAnimal(shop.suppliers[input_buy_animal_sup_idx].id, sp, br, input_buy_animal_name, freeCage, input_buy_animal_price)) {
-                        input_buy_animal_name[0] = '\0';
-                        input_buy_animal_price = 0.0f;
-                        show_buy_animal = false; ImGui::CloseCurrentPopup();
+                try {
+                    AnimalSpecies sp = static_cast<AnimalSpecies>(input_buy_animal_species_idx);
+                    int freeCage = shop.getFreeCage(sp, true);
+                    if (freeCage == -1) {
+                        shop.logger.addLog("Ошибка: Нет свободных мест и недостаточно средств для " + shop.getCageTypeName(sp));
+                    } else {
+                        AnimalBreed br = available_breeds[input_buy_animal_breed_idx];
+                        if (shop.buyAnimal(shop.suppliers[input_buy_animal_sup_idx].id, sp, br, input_buy_animal_name, freeCage, input_buy_animal_price)) {
+                            input_buy_animal_name[0] = '\0';
+                            input_buy_animal_price = 0.0f;
+                            show_buy_animal = false; ImGui::CloseCurrentPopup();
+                        }
                     }
+                } catch (const ShopException& e) {
+                    shop.logger.addLog(e.what());
                 }
             }
         }
@@ -773,7 +820,7 @@ void AppUI::RunQuiz() {
         ImGui::Text("1. Где вы живете?");
         ImGui::RadioButton("В маленькой квартире##1", &quiz_answers[0], 0); ImGui::SameLine();
         ImGui::RadioButton("В частном доме##1", &quiz_answers[0], 1);
-        
+
         ImGui::Spacing();
         ImGui::Text("2. Как вы относитесь к беспорядку и шерсти?");
         ImGui::RadioButton("Не переношу##2", &quiz_answers[1], 0); ImGui::SameLine();
@@ -811,10 +858,10 @@ void AppUI::RunQuiz() {
 
         ImGui::Spacing();
         ImGui::Separator();
-        
+
         if (ImGui::Button("Узнать результат", ImVec2(200, 40))) {
             int scores[5] = { 0, 0, 0, 0, 0 };
-            
+
             if (quiz_answers[0] == 0) { scores[3] += 2; scores[2] += 1; scores[1] += 1; }
             else { scores[0] += 2; scores[4] += 1; }
 
@@ -849,11 +896,11 @@ void AppUI::RunQuiz() {
             }
 
             quiz_result_species = static_cast<AnimalSpecies>(bestSpeciesIdx);
-            
+
             std::vector<AnimalBreed> breeds;
             std::vector<const char*> names;
             GetBreedsForSpecies(quiz_result_species, breeds, names);
-            int randomBreedIdx = rand() % breeds.size();
+            int randomBreedIdx = shop.randomInt((int)breeds.size());
             quiz_result_breed = breeds[randomBreedIdx];
 
             quiz_completed = true;
@@ -862,7 +909,7 @@ void AppUI::RunQuiz() {
         ImGui::TextColored(ImVec4(0.2f, 1.0f, 0.2f, 1.0f), "Идеальный питомец для вас:");
         ImGui::Text("Вид: %s", GetSpeciesName(quiz_result_species));
         ImGui::Text("Порода: %s", GetBreedName(quiz_result_breed));
-        
+
         ImGui::Spacing();
         if (ImGui::Button("Пройти заново", ImVec2(150, 40))) {
             quiz_active = false;
@@ -870,12 +917,12 @@ void AppUI::RunQuiz() {
             quiz_created_animal_id = -1;
         }
         ImGui::SameLine();
-        
+
         if (ImGui::Button("Купить (Проверить наличие)", ImVec2(250, 40))) {
             int found_animal_idx = -1;
             for (size_t i = 0; i < shop.animals.size(); i++) {
-                if (shop.animals[i].isAlive() && !shop.animals[i].isSold() && 
-                    shop.animals[i].species == quiz_result_species && 
+                if (shop.animals[i].isAlive() && !shop.animals[i].isSold() &&
+                    shop.animals[i].species == quiz_result_species &&
                     shop.animals[i].breed == quiz_result_breed) {
                     found_animal_idx = (int)i;
                     break;

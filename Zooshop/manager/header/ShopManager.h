@@ -3,6 +3,7 @@
 #include <string>
 #include <atomic>
 #include <thread>
+#include <random>
 #include "Animal.h"
 #include "Product.h"
 #include "Order.h"
@@ -18,14 +19,14 @@ public:
     std::vector<Supplier> suppliers;
     std::vector<Customer> customers;
     OperationLog logger;
-    
+
     double shopBalance;
     int nextProductId;
     int nextSupplierId;
     int nextCustomerId;
     int streetAnimalCounter;
     int nextAnimalId;
-    
+
     int idCounterDog;
     int idCounterCat;
     int idCounterParrot;
@@ -47,7 +48,7 @@ public:
     void spawnStreetAnimal();
     bool vaccinateAnimal(int animalId);
     bool cureAnimal(int animalId);
-    
+
     bool moveAnimalToCage(int animalId, int newCageId);
     int getFreeCage(AnimalSpecies species, bool buyNew);
     int getCageLimit(AnimalSpecies species);
@@ -55,17 +56,20 @@ public:
     double getCagePrice(AnimalSpecies species);
     int generateSerial(AnimalSpecies species);
     bool hasCageInStock(AnimalSpecies species);
-    
+
     bool isAnimalNameTaken(const std::string& name);
     bool isProductNameTaken(const std::string& name);
     bool isSupplierNameTaken(const std::string& name);
-    
+
     bool sendEmail(const std::string& to, const std::string& subject, const std::string& body);
     bool sendVaccinationReminder(int animalId);
     void sendVaccinationReminderAsync(int animalId);
     void processEmailResult();
-    
+
     void saveData(const std::string& filename);
     void loadData(const std::string& filename);
     void saveReport(const std::string& filename);
+    void saveLog(const std::string& filename);
+
+    int randomInt(int maxValue);
 };
