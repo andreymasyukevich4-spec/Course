@@ -9,6 +9,7 @@
 #include <fstream>
 #include <sstream>
 #include <random>
+#include <ctime>
 #include <curl/curl.h>
 
 static size_t payload_source(void* ptr, size_t size, size_t nmemb, void* userp) {

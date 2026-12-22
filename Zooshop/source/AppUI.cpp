@@ -76,11 +76,11 @@ bool MatchesFilter(const char* text, const char* filter) {
 
 void AppUI::Render() {
     shop.updateAnimalsState();
-    shop.processEmailResult();
 
-    if (!shop.emailSending.load() && shop.emailResult.load()) {
+    bool nowResult = shop.emailResult.load();
+    shop.processEmailResult();
+    if (!shop.emailSending.load() && nowResult) {
         show_email_notification = true;
-        shop.emailResult.store(false);
     }
 
     if (show_email_notification) {
@@ -100,10 +100,23 @@ void AppUI::Render() {
         ImGui::OpenPopup("Сохранено");
     }
     if (ImGui::BeginPopupModal("Сохранено", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::TextColored(ImVec4(0.2f, 1.0f, 0.2f, 1.0f), "Данные сохранены в zoo_data.txt");
+        ImGui::TextColored(ImVec4(0.2f, 1.0f, 0.2f, 1.0f), "Данные сохранены.");
         ImGui::Spacing();
         if (ImGui::Button("OK", ImVec2(120, 30))) {
             show_save_notification = false;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+
+    if (show_error_popup) {
+        ImGui::OpenPopup("Ошибка");
+    }
+    if (ImGui::BeginPopupModal("Ошибка", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::TextColored(ImVec4(1, 0.3f, 0.3f, 1.0f), "%s", error_message.c_str());
+        ImGui::Spacing();
+        if (ImGui::Button("OK", ImVec2(120, 30))) {
+            show_error_popup = false;
             ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();
@@ -135,7 +148,7 @@ void AppUI::Render() {
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.3f, 0.7f, 0.3f, 1.0f));
             if (ImGui::Button("Найти на улице")) {
                 try { shop.spawnStreetAnimal(); }
-                catch (const ShopException& e) { shop.logger.addLog(e.what()); }
+                catch (const ShopException& e) { shop.logger.addLog(e.what()); error_message = e.what(); show_error_popup = true; }
             }
             ImGui::SameLine();
             if (ImGui::Button("Купить у поставщика")) show_buy_animal = true;
@@ -229,24 +242,24 @@ void AppUI::Render() {
                     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.8f, 0.6f, 0.3f, 1.0f));
                     if (ImGui::Button("Покормить")) {
                         try { shop.feedAnimal(shop.animals[selected_animal].id); }
-                        catch (const ShopException& e) { shop.logger.addLog(e.what()); }
+                        catch (const ShopException& e) { shop.logger.addLog(e.what()); error_message = e.what(); show_error_popup = true; }
                     }
                     if (ImGui::Button("Поиграть")) {
                         try { shop.playWithAnimal(shop.animals[selected_animal].id); }
-                        catch (const ShopException& e) { shop.logger.addLog(e.what()); }
+                        catch (const ShopException& e) { shop.logger.addLog(e.what()); error_message = e.what(); show_error_popup = true; }
                     }
 
                     if (shop.animals[selected_animal].species != AnimalSpecies::Fish) {
                         if (ImGui::Button("Вакцинировать")) {
                             try { shop.vaccinateAnimal(shop.animals[selected_animal].id); }
-                            catch (const ShopException& e) { shop.logger.addLog(e.what()); }
+                            catch (const ShopException& e) { shop.logger.addLog(e.what()); error_message = e.what(); show_error_popup = true; }
                         }
                     }
 
                     if (shop.animals[selected_animal].status == AnimalStatus::Sick) {
                         if (ImGui::Button("Лечить")) {
                             try { shop.cureAnimal(shop.animals[selected_animal].id); }
-                            catch (const ShopException& e) { shop.logger.addLog(e.what()); }
+                            catch (const ShopException& e) { shop.logger.addLog(e.what()); error_message = e.what(); show_error_popup = true; }
                         }
                     }
                     if (ImGui::Button("Переместить в клетку")) {
@@ -431,7 +444,13 @@ void AppUI::Render() {
 
                 ImGui::Spacing();
                 if (ImGui::Button("Отправить напоминание о вакцинации", ImVec2(300, 40))) {
-                    shop.sendVaccinationReminderAsync(shop.animals[chosen_idx].id);
+                    try {
+                        shop.sendVaccinationReminderAsync(shop.animals[chosen_idx].id);
+                    } catch (const ShopException& e) {
+                        shop.logger.addLog(e.what());
+                        error_message = e.what();
+                        show_error_popup = true;
+                    }
                 }
 
                 if (shop.emailSending.load()) {
@@ -498,6 +517,8 @@ void AppUI::Render() {
                     }
                 } catch (const ShopException& e) {
                     shop.logger.addLog(e.what());
+                    error_message = e.what();
+                    show_error_popup = true;
                 }
             }
             ImGui::SameLine();
@@ -571,6 +592,8 @@ void AppUI::Render() {
                     }
                 } catch (const ShopException& e) {
                     shop.logger.addLog(e.what());
+                    error_message = e.what();
+                    show_error_popup = true;
                 }
             }
         }
@@ -628,6 +651,8 @@ void AppUI::Render() {
                     }
                 } catch (const ShopException& e) {
                     shop.logger.addLog(e.what());
+                    error_message = e.what();
+                    show_error_popup = true;
                 }
             }
             ImGui::SameLine();
@@ -695,6 +720,8 @@ void AppUI::Render() {
                     }
                 } catch (const ShopException& e) {
                     shop.logger.addLog(e.what());
+                    error_message = e.what();
+                    show_error_popup = true;
                 }
             }
         }
@@ -759,6 +786,8 @@ void AppUI::Render() {
                     }
                 } catch (const ShopException& e) {
                     shop.logger.addLog(e.what());
+                    error_message = e.what();
+                    show_error_popup = true;
                 }
             }
         }
@@ -793,6 +822,8 @@ void AppUI::Render() {
         if (ImGui::Button("Создать")) {
             if (shop.isSupplierNameTaken(input_sup_name)) {
                 shop.logger.addLog("Ошибка: Поставщик " + std::string(input_sup_name) + " уже существует!");
+                error_message = "Поставщик уже существует!";
+                show_error_popup = true;
             } else {
                 shop.suppliers.push_back(Supplier(shop.nextSupplierId++, input_sup_name, input_sup_contact));
                 shop.logger.addLog("Добавлен поставщик: " + std::string(input_sup_name));

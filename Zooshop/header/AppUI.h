@@ -71,6 +71,9 @@ public:
     int input_buy_cage_species_idx = 0;
     float email_notification_timer = 0.0f;
 
+    bool show_error_popup = false;
+    std::string error_message = "";
+
     bool quiz_active = false;
     int quiz_answers[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
     AnimalSpecies quiz_result_species;
