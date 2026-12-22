@@ -67,4 +67,5 @@ public:
     
     void saveData(const std::string& filename);
     void loadData(const std::string& filename);
+    void saveReport(const std::string& filename);
 };
