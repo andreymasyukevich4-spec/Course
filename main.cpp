@@ -44,6 +44,8 @@ int main(int, char**) {
     curl_global_init(CURL_GLOBAL_DEFAULT);
     AppUI app;
 
+    app.shop.loadData("zoo_data.txt");
+    
     bool done = false;
     while (!done) {
         MSG msg;

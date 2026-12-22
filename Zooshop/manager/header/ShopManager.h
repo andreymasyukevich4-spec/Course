@@ -1,6 +1,8 @@
 #pragma once
 #include <vector>
 #include <string>
+#include <atomic>
+#include <thread>
 #include "Animal.h"
 #include "Product.h"
 #include "Order.h"
@@ -22,13 +24,17 @@ public:
     int nextSupplierId;
     int nextCustomerId;
     int streetAnimalCounter;
+    int nextAnimalId;
     
-    int nextAnimalId;   
     int idCounterDog;
     int idCounterCat;
     int idCounterParrot;
     int idCounterFish;
     int idCounterGuineaPig;
+
+    std::atomic<bool> emailSending{ false };
+    std::atomic<bool> emailResult{ false };
+    int emailAnimalId = -1;
 
     ShopManager();
     bool sellItem(int productId, int qty, int customerId);
@@ -41,7 +47,6 @@ public:
     void spawnStreetAnimal();
     bool vaccinateAnimal(int animalId);
     bool cureAnimal(int animalId);
-    bool sendVaccinationReminder(int animalId);
     
     bool moveAnimalToCage(int animalId, int newCageId);
     int getFreeCage(AnimalSpecies species, bool buyNew);
@@ -54,6 +59,12 @@ public:
     bool isAnimalNameTaken(const std::string& name);
     bool isProductNameTaken(const std::string& name);
     bool isSupplierNameTaken(const std::string& name);
-    void checkAndSendReminders();
+    
     bool sendEmail(const std::string& to, const std::string& subject, const std::string& body);
+    bool sendVaccinationReminder(int animalId);
+    void sendVaccinationReminderAsync(int animalId);
+    void processEmailResult();
+    
+    void saveData(const std::string& filename);
+    void loadData(const std::string& filename);
 };

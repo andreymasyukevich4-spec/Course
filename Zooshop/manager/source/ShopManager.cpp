@@ -1,8 +1,22 @@
 #include "ShopManager.h"
 #include "Enums.h"
 #include <cstdlib>
+#include <thread>
+#include <atomic>
+#include <fstream>
+#include <sstream>
 #include <curl/curl.h>
-#include <random>
+#include <algorithm>
+
+static size_t payload_source(void* ptr, size_t size, size_t nmemb, void* userp) {
+    std::string* data = static_cast<std::string*>(userp);
+    size_t max = size * nmemb;
+    if (data->empty()) return 0;
+    size_t len = (max < data->size()) ? max : data->size();
+    memcpy(ptr, data->data(), len);
+    data->erase(0, len);
+    return len;
+}
 
 ShopManager::ShopManager() {
     shopBalance = 15000.0;
@@ -10,7 +24,7 @@ ShopManager::ShopManager() {
     nextSupplierId = 7;
     nextCustomerId = 7;
     streetAnimalCounter = 1;
-    nextAnimalId = 1; 
+    nextAnimalId = 1;
     
     idCounterDog = 1;
     idCounterCat = 1;
@@ -18,19 +32,19 @@ ShopManager::ShopManager() {
     idCounterFish = 1;
     idCounterGuineaPig = 1;
 
-    suppliers.push_back(Supplier(1, "ООО ЗооОпт", "+375-29-111-22-33"));
-    suppliers.push_back(Supplier(2, "ИП Иванов", "+375-29-444-55-66"));
-    suppliers.push_back(Supplier(3, "ЗооТрейд", "+375-33-333-44-55"));
-    suppliers.push_back(Supplier(4, "ИП Петров", "+375-25-777-88-99"));
-    suppliers.push_back(Supplier(5, "ЗооМир", "+375-29-123-45-67"));
-    suppliers.push_back(Supplier(6, "АкваЛэнд", "+375-44-555-66-77"));
+    suppliers.push_back(Supplier(1, "ООО ЗооОпт", "+375 (29) 111-22-33"));
+    suppliers.push_back(Supplier(2, "ИП Иванов", "+375 (29) 444-55-66"));
+    suppliers.push_back(Supplier(3, "ЗооТрейд", "+375 (33) 333-44-55"));
+    suppliers.push_back(Supplier(4, "ИП Петров", "+375 (25) 777-88-99"));
+    suppliers.push_back(Supplier(5, "ЗооМир", "+375 (29) 123-45-67"));
+    suppliers.push_back(Supplier(6, "АкваЛэнд", "+375 (44) 555-66-77"));
     
-    customers.push_back(Customer(1, "Петров Петр", "+375-29-345-67-89"));
-    customers.push_back(Customer(2, "Сидорова Анна", "+375-44-654-32-10"));
-    customers.push_back(Customer(3, "Смирнов Олег", "+375-25-111-22-33"));
-    customers.push_back(Customer(4, "Кузнецов Иван", "+375-33-999-88-77"));
-    customers.push_back(Customer(5, "Попова Елена", "+375-29-333-22-11"));
-    customers.push_back(Customer(6, "Волков Дмитрий", "+375-44-000-11-22"));
+    customers.push_back(Customer(1, "Петров Петр", "+375 (29) 345-67-89"));
+    customers.push_back(Customer(2, "Сидорова Анна", "+375 (44) 654-32-10"));
+    customers.push_back(Customer(3, "Смирнов Олег", "+375 (25) 111-22-33"));
+    customers.push_back(Customer(4, "Кузнецов Иван", "+375 (33) 999-88-77"));
+    customers.push_back(Customer(5, "Попова Елена", "+375 (29) 333-22-11"));
+    customers.push_back(Customer(6, "Волков Дмитрий", "+375 (44) 000-11-22"));
 
     Animal a1(generateSerial(AnimalSpecies::Cat), 1, "Барсик", AnimalSpecies::Cat, AnimalBreed::Cat_British, AnimalStatus::Healthy, "Здоров", 50, 1, 5000.0);
     a1.history[0].time = "10:00:00";
@@ -178,6 +192,11 @@ bool ShopManager::isAnimalNameTaken(const std::string& name) {
     return false;
 }
 
+bool ShopManager::isProductNameTaken(const std::string& name) {
+    for (const auto& p : products) if (p.name == name) return true;
+    return false;
+}
+
 bool ShopManager::isSupplierNameTaken(const std::string& name) {
     for (const auto& s : suppliers) if (s.name == name) return true;
     return false;
@@ -220,7 +239,7 @@ bool ShopManager::feedAnimal(int animalId) {
                         p.stock -= 1;
                         a.feed();
                         a.addStatus("Сегодня", logger.getTimeString(), "Покормлен");
-                       logger.addLog(getCageTypeName(a.species) + " " + std::to_string(a.cageId) + ": [" + std::to_string(a.id) + "] " + a.name + " покормлен");
+                        logger.addLog(getCageTypeName(a.species) + " " + std::to_string(a.cageId) + ": " + a.name + " покормлен");
                         return true;
                     } else {
                         logger.addLog("Ошибка: Нет корма для " + a.name);
@@ -291,7 +310,6 @@ bool ShopManager::sellAnimal(int animalId, int customerId, bool withCage) {
     for (auto& a : animals) {
         if (a.id == animalId && a.isAlive() && !a.isSold()) {
             if (a.status == AnimalStatus::Sick || a.satiety < 30) return false;
-            
             if (withCage) {
                 std::string cageName = getCageTypeName(a.species);
                 bool hasCage = false;
@@ -309,11 +327,9 @@ bool ShopManager::sellAnimal(int animalId, int customerId, bool withCage) {
 
             std::string custName = "Неизвестно";
             for (const auto& c : customers) if (c.id == customerId) custName = c.fullName;
-
             a.setStatus(AnimalStatus::Sold, "Продан");
             a.addStatus("Сегодня", logger.getTimeString(), "Продан: " + custName);
             shopBalance += a.price;
-            
             if (withCage) {
                 std::string cageName = getCageTypeName(a.species);
                 for (auto& p : products) {
@@ -323,7 +339,6 @@ bool ShopManager::sellAnimal(int animalId, int customerId, bool withCage) {
                         break;
                     }
                 }
-                
                 shopBalance += getCagePrice(a.species) * 0.5;
                 logger.addLog("[" + std::to_string(a.id) + "] Продано животное " + a.name + " с клеткой (" + cageName + ") за " + std::to_string((int)(a.price + getCagePrice(a.species) * 0.5)) + " руб. (" + custName + ")");
             } else {
@@ -352,35 +367,21 @@ void ShopManager::updateAnimalsState() {
 }
 
 void ShopManager::spawnStreetAnimal() {
-    std::random_device rd;
-    std::mt19937 gen(rd());
-    std::uniform_int_distribution<> dis(0, 1);
-    int r = dis(gen);
+    int r = rand() % 2;
     AnimalSpecies sp = (r == 0) ? AnimalSpecies::Dog : AnimalSpecies::Cat;
-    
     if (!hasCageInStock(sp)) {
         logger.addLog("Ошибка: Нет свободных " + getCageTypeName(sp) + " на складе!");
         return;
     }
-    
     int freeCage = getFreeCage(sp, true);
     if (freeCage == -1) return;
-    
-    AnimalBreed br;
-    if (sp == AnimalSpecies::Dog) {
-        br = (rand() % 2 == 0) ? AnimalBreed::Dog_Stray : AnimalBreed::Dog_Mestizo;
-    } else {
-        br = (rand() % 2 == 0) ? AnimalBreed::Cat_Stray : AnimalBreed::Cat_Mestizo;
-    }
-
+    AnimalBreed br = (sp == AnimalSpecies::Dog) ? AnimalBreed::Dog_Mestizo : AnimalBreed::Cat_Mestizo;
     std::string name = (sp == AnimalSpecies::Dog ? "Пес" : "Кот") + std::to_string(streetAnimalCounter++);
     int newId = generateSerial(sp);
-    
     Animal newAnimal(newId, 0, name, sp, br, AnimalStatus::Healthy, "Голодный", 5, freeCage, 1000.0);
     newAnimal.history[0].time = logger.getTimeString();
     animals.push_back(newAnimal);
-    
-    logger.addLog("Найден на улице: [" + std::to_string(newId) + "] " + name + " (" + getCageTypeName(sp) + " " + std::to_string(freeCage) + ")");
+    logger.addLog("Найден на улице: " + name + " (" + getCageTypeName(sp) + " " + std::to_string(freeCage) + ")");
 }
 
 bool ShopManager::vaccinateAnimal(int animalId) {
@@ -424,30 +425,20 @@ bool ShopManager::cureAnimal(int animalId) {
     return false;
 }
 
-static size_t payload_source(void* ptr, size_t size, size_t nmemb, void* userp) {
-    std::string* data = static_cast<std::string*>(userp);
-    size_t max = size * nmemb;
-    if (data->empty()) return 0;
-    size_t len = (max < data->size()) ? max : data->size();
-    memcpy(ptr, data->data(), len);
-    data->erase(0, len);
-    return len;
-}
-
 bool ShopManager::sendEmail(const std::string& to, const std::string& subject, const std::string& body) {
     CURL* curl = curl_easy_init();
-    curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
     if (!curl) return false;
 
     const char* smtp_url = "smtps://smtp.mail.ru:465";
     const char* username = "andrey.masyukevich.07mail.com@mail.ru";
-    const char* password = "0fRYpVZL803FvBqXtNQw"; // NOSONAR
+    const char* password = "0fRYpVZL803FvBqXtNQw";
 
-    std::string email = "To: " + to + "\r\n"
-                        "From: " + std::string(username) + "\r\n"
-                        "Subject: " + subject + "\r\n"
-                        "\r\n" + body + "\r\n";
     std::string from_addr = "<" + std::string(username) + ">";
+    std::string email = "To: " + to + "\r\n"
+                    "From: ZooShop <" + std::string(username) + ">\r\n"
+                    "Subject: " + subject + "\r\n"
+                    "Content-Type: text/html; charset=UTF-8\r\n"
+                    "\r\n" + body + "\r\n";
 
     struct curl_slist* recipients = NULL;
     recipients = curl_slist_append(recipients, ("<" + to + ">").c_str());
@@ -460,19 +451,15 @@ bool ShopManager::sendEmail(const std::string& to, const std::string& subject, c
     curl_easy_setopt(curl, CURLOPT_READFUNCTION, payload_source);
     curl_easy_setopt(curl, CURLOPT_READDATA, &email);
     curl_easy_setopt(curl, CURLOPT_UPLOAD, 1L);
-    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L); // NOSONAR
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+    curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
 
-    curl_easy_setopt(curl, CURLOPT_VERBOSE, 1L);
     CURLcode res = curl_easy_perform(curl);
-if (res != CURLE_OK && res != CURLE_SEND_ERROR) {
-    logger.addLog("Ошибка почты: " + std::string(curl_easy_strerror(res)));
     curl_slist_free_all(recipients);
     curl_easy_cleanup(curl);
-    return false;
-}
-curl_slist_free_all(recipients);
-curl_easy_cleanup(curl);
-return true;
+
+    return (res == CURLE_OK || res == CURLE_SEND_ERROR);
 }
 
 bool ShopManager::sendVaccinationReminder(int animalId) {
@@ -486,10 +473,17 @@ bool ShopManager::sendVaccinationReminder(int animalId) {
                 logger.addLog("Напоминание для [" + std::to_string(a.id) + "] " + a.name + " уже отправлено.");
                 return false;
             }
-            std::string subject = "Напоминание: вакцинация для " + a.name;
-            std::string body = "Здравствуйте!\n\nЖивотное " + a.name +
-                               " (сер. номер " + std::to_string(a.id) +
-                               ") нуждается в вакцинации.\n\nС уважением, Зоомагазин.";
+            std::string subject = "Напоминание о вакцинации для " + a.name;
+            std::string body =
+                "<html><body style='font-family: Arial, sans-serif; background:#f4f4f4; padding:20px;'>"
+                "<div style='max-width:600px; margin:auto; background:#ffffff; border-radius:10px; padding:30px; box-shadow:0 2px 10px rgba(0,0,0,0.1);'>"
+                "<h2 style='color:#2a9d8f;'>Зоомагазин \"ЗооМир\"</h2>"
+                "<hr style='border:none; border-top:1px solid #ddd;'/>"
+                "<p>Здравствуйте!</p>"
+                "<p>Напоминаем, что животное <b>" + a.name + "</b> (сер. номер <b>" + std::to_string(a.id) + "</b>) нуждается в вакцинации.</p>"
+                "<p>Пожалуйста, свяжитесь с нами для записи на прививку.</p>"
+                "<p style='color:#888; font-size:12px;'>С уважением,<br/>Зоомагазин \"ЗооМир\"</p>"
+                "</div></body></html>";
             if (sendEmail("andrey.masyukevich.07mail.com@mail.ru", subject, body)) {
                 logger.addLog("Отправлено напоминание о вакцинации для [" + std::to_string(a.id) + "] " + a.name);
                 a.reminderVaccinationSent = true;
@@ -498,4 +492,201 @@ bool ShopManager::sendVaccinationReminder(int animalId) {
         }
     }
     return false;
+}
+
+void ShopManager::sendVaccinationReminderAsync(int animalId) {
+    if (emailSending.load()) {
+        logger.addLog("Отправка уже идёт, подождите...");
+        return;
+    }
+    emailSending.store(true);
+    emailAnimalId = animalId;
+    emailResult.store(false);
+
+    std::thread([this, animalId]() {
+        bool ok = false;
+        for (auto& a : animals) {
+            if (a.id == animalId) {
+                if (!a.isAlive() || !a.isSold() || a.reminderVaccinationSent) break;
+                std::string subject = "Напоминание о вакцинации для " + a.name;
+                std::string body =
+                    "<html><body style='font-family: Arial, sans-serif; background:#f4f4f4; padding:20px;'>"
+                    "<div style='max-width:600px; margin:auto; background:#ffffff; border-radius:10px; padding:30px; box-shadow:0 2px 10px rgba(0,0,0,0.1);'>"
+                    "<h2 style='color:#2a9d8f;'>Зоомагазин \"ЗооМир\"</h2>"
+                    "<hr style='border:none; border-top:1px solid #ddd;'/>"
+                    "<p>Здравствуйте!</p>"
+                    "<p>Напоминаем, что животное <b>" + a.name + "</b> (сер. номер <b>" + std::to_string(a.id) + "</b>) нуждается в вакцинации.</p>"
+                    "<p>Пожалуйста, свяжитесь с нами для записи на прививку.</p>"
+                    "<p style='color:#888; font-size:12px;'>С уважением,<br/>Зоомагазин \"ЗооМир\"</p>"
+                    "</div></body></html>";
+                ok = sendEmail("andrey.masyukevich.07mail.com@mail.ru", subject, body);
+                break;
+            }
+        }
+        emailResult.store(ok);
+        emailSending.store(false);
+    }).detach();
+}
+
+void ShopManager::processEmailResult() {
+    if (!emailSending.load() && emailResult.load()) {
+        for (auto& a : animals) {
+            if (a.id == emailAnimalId) {
+                if (a.isAlive() && a.isSold() && !a.reminderVaccinationSent) {
+                    a.reminderVaccinationSent = true;
+                    logger.addLog("Отправлено напоминание о вакцинации для [" + std::to_string(a.id) + "] " + a.name);
+                }
+                break;
+            }
+        }
+        emailResult.store(false);
+    }
+}
+
+void ShopManager::saveData(const std::string& filename) {
+    std::ofstream f(filename);
+    if (!f.is_open()) return;
+
+    f << "BALANCE|" << shopBalance << "\n";
+
+    f << "ANIMALS|" << animals.size() << "\n";
+    for (const auto& a : animals) {
+        f << a.id << "|" << a.supplierId << "|" << a.name << "|"
+          << (int)a.species << "|" << (int)a.breed << "|" << (int)a.status << "|"
+          << a.currentStatusText << "|" << a.satiety << "|" << a.cageId << "|"
+          << a.price << "|" << (a.reminderVaccinationSent ? 1 : 0) << "\n";
+    }
+
+    f << "PRODUCTS|" << products.size() << "\n";
+    for (const auto& p : products) {
+        f << p.id << "|" << p.name << "|" << (int)p.category << "|"
+          << (int)p.targetSpecies << "|" << p.stock << "|"
+          << p.purchasePrice << "|" << p.price << "\n";
+    }
+
+    f << "SUPPLIERS|" << suppliers.size() << "\n";
+    for (const auto& s : suppliers) {
+        f << s.id << "|" << s.name << "|" << s.contactInfo << "\n";
+    }
+
+    f << "CUSTOMERS|" << customers.size() << "\n";
+    for (const auto& c : customers) {
+        f << c.id << "|" << c.fullName << "|" << c.phone << "\n";
+    }
+
+    f << "LOGS|" << logger.logs.size() << "\n";
+    for (const auto& log : logger.logs) {
+        f << log << "\n";
+    }
+
+    f.close();
+}
+
+void ShopManager::loadData(const std::string& filename) {
+    std::ifstream f(filename);
+    if (!f.is_open()) return;
+
+    std::string line;
+    while (std::getline(f, line)) {
+        std::istringstream iss(line);
+        std::string type;
+        std::getline(iss, type, '|');
+
+        if (type == "BALANCE") {
+            std::string val;
+            std::getline(iss, val, '|');
+            shopBalance = std::stod(val);
+        }
+        else if (type == "ANIMALS") {
+            std::string countStr;
+            std::getline(iss, countStr, '|');
+            int count = std::stoi(countStr);
+            animals.clear();
+            for (int i = 0; i < count; i++) {
+                std::getline(f, line);
+                std::istringstream ss(line);
+                std::string tok, name, statusText;
+                int id, supId, sp, br, st, sat, cage, rem;
+                double price;
+                std::getline(ss, tok, '|'); id = std::stoi(tok);
+                std::getline(ss, tok, '|'); supId = std::stoi(tok);
+                std::getline(ss, name, '|');
+                std::getline(ss, tok, '|'); sp = std::stoi(tok);
+                std::getline(ss, tok, '|'); br = std::stoi(tok);
+                std::getline(ss, tok, '|'); st = std::stoi(tok);
+                std::getline(ss, statusText, '|');
+                std::getline(ss, tok, '|'); sat = std::stoi(tok);
+                std::getline(ss, tok, '|'); cage = std::stoi(tok);
+                std::getline(ss, tok, '|'); price = std::stod(tok);
+                std::getline(ss, tok, '|'); rem = std::stoi(tok);
+                Animal a(id, supId, name, (AnimalSpecies)sp, (AnimalBreed)br, (AnimalStatus)st, statusText, sat, cage, price);
+                a.reminderVaccinationSent = (rem != 0);
+                animals.push_back(a);
+            }
+        }
+        else if (type == "PRODUCTS") {
+            std::string countStr;
+            std::getline(iss, countStr, '|');
+            int count = std::stoi(countStr);
+            products.clear();
+            for (int i = 0; i < count; i++) {
+                std::getline(f, line);
+                std::istringstream ss(line);
+                std::string tok, name;
+                int id, cat, target, stock;
+                double pPrice, price;
+                std::getline(ss, tok, '|'); id = std::stoi(tok);
+                std::getline(ss, name, '|');
+                std::getline(ss, tok, '|'); cat = std::stoi(tok);
+                std::getline(ss, tok, '|'); target = std::stoi(tok);
+                std::getline(ss, tok, '|'); stock = std::stoi(tok);
+                std::getline(ss, tok, '|'); pPrice = std::stod(tok);
+                std::getline(ss, tok, '|'); price = std::stod(tok);
+                products.push_back(Product(id, name, (ProductCategory)cat, (AnimalSpecies)target, stock, pPrice, price));
+            }
+        }
+        else if (type == "SUPPLIERS") {
+            std::string countStr;
+            std::getline(iss, countStr, '|');
+            int count = std::stoi(countStr);
+            suppliers.clear();
+            for (int i = 0; i < count; i++) {
+                std::getline(f, line);
+                std::istringstream ss(line);
+                std::string tok, name, contact;
+                int id;
+                std::getline(ss, tok, '|'); id = std::stoi(tok);
+                std::getline(ss, name, '|');
+                std::getline(ss, contact, '|');
+                suppliers.push_back(Supplier(id, name, contact));
+            }
+        }
+        else if (type == "CUSTOMERS") {
+            std::string countStr;
+            std::getline(iss, countStr, '|');
+            int count = std::stoi(countStr);
+            customers.clear();
+            for (int i = 0; i < count; i++) {
+                std::getline(f, line);
+                std::istringstream ss(line);
+                std::string tok, name, phone;
+                int id;
+                std::getline(ss, tok, '|'); id = std::stoi(tok);
+                std::getline(ss, name, '|');
+                std::getline(ss, phone, '|');
+                customers.push_back(Customer(id, name, phone));
+            }
+        }
+        else if (type == "LOGS") {
+            std::string countStr;
+            std::getline(iss, countStr, '|');
+            int count = std::stoi(countStr);
+            logger.logs.clear();
+            for (int i = 0; i < count; i++) {
+                std::getline(f, line);
+                logger.logs.push_back(line);
+            }
+        }
+    }
+    f.close();
 }

@@ -22,6 +22,8 @@ public:
     bool show_sell_product = false;
     bool show_move_animal = false;
     bool input_sell_with_cage = false;
+    bool show_email_notification = false;
+    bool show_save_notification = false;
 
     char input_name[128] = "";
     int input_species_idx = 0;
@@ -67,6 +69,7 @@ public:
 
     bool show_buy_cage = false;
     int input_buy_cage_species_idx = 0;
+    float email_notification_timer = 0.0f;
 
     bool quiz_active = false;
     int quiz_answers[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
@@ -75,7 +78,7 @@ public:
     int quiz_created_animal_id = -1;
     bool quiz_completed = false;
     void RunQuiz();
-
+    
     AppUI();
     void Render();
 };
