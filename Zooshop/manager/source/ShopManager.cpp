@@ -240,8 +240,7 @@ bool ShopManager::feedAnimal(int animalId) {
     for (auto& a : animals) {
         if (a.id == animalId && a.isAlive() && !a.isSold()) {
             if (a.satiety >= 100) {
-                logger.addLog(getCageTypeName(a.species) + " " + std::to_string(a.cageId) + ": " + a.name + " сыт (100%)");
-                return false;
+                throw AnimalException(a.name + " уже сыт на 100%, кормить не нужно");
             }
             for (auto& p : products) {
                 if (p.category == ProductCategory::Food && p.targetSpecies == a.species) {
@@ -292,7 +291,7 @@ bool ShopManager::buyStock(int productId, int supplierId, int qty) {
                 logger.addLog("Закупка: " + p.name + " x" + std::to_string(qty));
                 return true;
             } else {
-                throw OrderException("недостаточно средств для закупки " + p.name);
+               throw OrderException("Не хватает средств для покупки товара: " + p.name);
             }
         }
     }
@@ -310,7 +309,7 @@ bool ShopManager::buyAnimal(int supplierId, AnimalSpecies species, AnimalBreed b
         logger.addLog("Куплено животное " + name + " (Сер. номер: " + std::to_string(newId) + ")");
         return true;
     }
-    throw OrderException("недостаточно средств для покупки животного");
+    throw OrderException("Не хватает средств для покупки животного");
 }
 
 bool ShopManager::sellAnimal(int animalId, int customerId, bool withCage) {
@@ -394,6 +393,9 @@ void ShopManager::spawnStreetAnimal() {
 bool ShopManager::vaccinateAnimal(int animalId) {
     for (auto& a : animals) {
         if (a.id == animalId && a.isAlive() && !a.isSold()) {
+            if (!a.vaccinations.empty()) {
+                throw AnimalException(a.name + " уже вакцинирован, повторно вакцинировать нельзя");
+            }
             for (auto& p : products) {
                 if (p.category == ProductCategory::Medicine && p.name.find("Вакцина") != std::string::npos && p.stock > 0) {
                     p.stock -= 1;
@@ -459,6 +461,8 @@ bool ShopManager::sendEmail(const std::string& to, const std::string& subject, c
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L); // NOSONAR
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L); // NOSONAR
     curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2 | CURL_SSLVERSION_MAX_TLSv1_2);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 10L);
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 5L);
 
     CURLcode res = curl_easy_perform(curl);
     curl_slist_free_all(recipients);
@@ -501,6 +505,22 @@ bool ShopManager::sendVaccinationReminder(int animalId) {
 }
 
 void ShopManager::sendVaccinationReminderAsync(int animalId) {
+    for (auto& a : animals) {
+        if (a.id == animalId) {
+            if (!a.isAlive() || !a.isSold()) {
+                throw EmailException("напоминание можно отправить только для проданного животного");
+            }
+            if (a.reminderVaccinationSent) {
+                throw EmailException("Напоминание уже отправлено");
+            }
+            break;
+        }
+    }
+    if (emailSending.load()) {
+        logger.addLog("Отправка уже идёт, подождите...");
+        return;
+    }
+    
     if (emailSending.load()) {
         logger.addLog("Отправка уже идёт, подождите...");
         return;
@@ -530,7 +550,11 @@ void ShopManager::sendVaccinationReminderAsync(int animalId) {
                     break;
                 }
             }
-        } catch (const ShopException&) {
+                } catch (const ShopException&) {
+            ok = false;
+        } catch (const std::exception&) {
+            ok = false;
+        } catch (...) {
             ok = false;
         }
         emailResult.store(ok);

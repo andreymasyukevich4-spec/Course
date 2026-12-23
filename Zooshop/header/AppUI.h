@@ -73,7 +73,9 @@ public:
 
     bool show_error_popup = false;
     std::string error_message = "";
-
+    bool show_warning_popup = false;
+    std::string warning_message = "";
+    
     bool quiz_active = false;
     int quiz_answers[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
     AnimalSpecies quiz_result_species;
