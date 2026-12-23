@@ -435,7 +435,8 @@ bool ShopManager::cureAnimal(int animalId) {
 bool ShopManager::sendEmail(const std::string& to, const std::string& subject, const std::string& body) {
     CURL* curl = curl_easy_init();
     if (!curl) throw EmailException("не удалось инициализировать curl");
-
+    curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
+    
     const char* smtp_url = "smtps://smtp.mail.ru:465";
     const char* username = "andrey.masyukevich.07mail.com@mail.ru";
     std::ifstream pf("C:/Users/Omen/Desktop/Cursach/email_password.txt");
@@ -464,7 +465,6 @@ bool ShopManager::sendEmail(const std::string& to, const std::string& subject, c
     curl_easy_setopt(curl, CURLOPT_UPLOAD, 1L);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L); 
-    curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2 | CURL_SSLVERSION_MAX_TLSv1_2);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 10L);
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 5L);
 
