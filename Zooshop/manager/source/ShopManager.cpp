@@ -438,8 +438,12 @@ bool ShopManager::sendEmail(const std::string& to, const std::string& subject, c
 
     const char* smtp_url = "smtps://smtp.mail.ru:465";
     const char* username = "andrey.masyukevich.07mail.com@mail.ru";
-    const char* password = "0fRYpVZL803FvBqXtNQw"; // NOSONAR
-
+    std::ifstream pf("C:/Users/Omen/Desktop/Cursach/email_password.txt");
+    std::string password_str;
+    std::getline(pf, password_str);
+    pf.close();
+    if (password_str.empty()) throw EmailException("не задан пароль почты");
+    const char* password = password_str.c_str();
     std::string from_addr = "<" + std::string(username) + ">";
     std::string email = "To: " + to + "\r\n"
                         "From: ZooShop <" + std::string(username) + ">\r\n"
@@ -458,8 +462,8 @@ bool ShopManager::sendEmail(const std::string& to, const std::string& subject, c
     curl_easy_setopt(curl, CURLOPT_READFUNCTION, payload_source);
     curl_easy_setopt(curl, CURLOPT_READDATA, &email);
     curl_easy_setopt(curl, CURLOPT_UPLOAD, 1L);
-    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L); // NOSONAR
-    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L); // NOSONAR
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L); 
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L); 
     curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2 | CURL_SSLVERSION_MAX_TLSv1_2);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 10L);
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 5L);
